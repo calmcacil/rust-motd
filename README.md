@@ -4,4 +4,9 @@
 
 **Status: 1.0 specification only.** There is no Rust binary to install yet. The release targets are Linux amd64 and arm64. Other operating systems are deferred.
 
-Start with the [compatibility baseline](specs/linux-parity/BASELINE.md). It records the two Go sources, observed behavior and decisions where they differ. GitHub Actions activation is deferred until implementation and local verification are complete.
+## 1.0 specification
+
+- [Product contract](specs/linux-parity/PRODUCT.md) - CLI, configuration, terminal and JSON behavior, integrations, installation and rollback.
+- [Compatibility baseline](specs/linux-parity/BASELINE.md) - pinned Go sources, observed behavior and conflict decisions.
+
+GitHub Actions activation is deferred until implementation and local verification are complete.
