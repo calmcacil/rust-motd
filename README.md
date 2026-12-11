@@ -1,8 +1,34 @@
 # rust-motd
 
-`rust-motd` will replace `go-motd` on Linux. The installed command stays `motd` so existing login hooks, JSON consumers and configuration files keep working. The Rust package, signing keys and release channel are independent.
+`rust-motd` is a native Linux login report for amd64 and arm64. It uses the `motd` command, JSON settings and report format of `go-motd`. The Rust package, signing keys and release channel are independent.
 
-**Status: 1.0 specification only.** There is no Rust binary to install yet. The release targets are Linux amd64 and arm64. Other operating systems are deferred.
+**1.0 candidate:** build from source while verification is in progress. Signed downloads and APT distribution are pending.
+
+## Run locally
+
+From a reviewed checkout with mise and a Linux C toolchain:
+
+```sh
+mise install
+mise run build
+bin/motd -no-config
+bin/motd -no-config -json
+bin/motd -h
+```
+
+Without `-no-config`, the first existing file wins: `~/.config/motd/config.json`, then `/opt/motd/config.json`. Both are optional. Run `bin/motd check-config` to inspect settings or `bin/motd configure -config PATH` to edit a specific file. See [the sample](config.json.sample) and [YAML migration](MIGRATE_v2.md).
+
+Use `-services plex,jellyfin,sonarr,radarr,seerr` to select media families. Use HTTPS outside loopback and install your CA certificates in the system trust store. `-d` writes diagnostics to stderr. Set `NO_COLOR=1` or pass `-no-color` to suppress ANSI styling. The optional `figlet`, `who` and `vnstat` helpers are resolved only in system directories.
+
+## Build static binaries
+
+```sh
+mise exec -- rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl
+mise run build-linux-arm64
+mise run build-linux-amd64
+```
+
+Each executable is in `target/<triple>/release/motd`. Run `mise run format-check`, `mise run lint`, `mise run audit` and `mise run workflow-lint` separately. See [installation and rollback](docs/INSTALL.md) and [release rehearsal](docs/RELEASE.md) before switching installations.
 
 ## 1.0 specification
 

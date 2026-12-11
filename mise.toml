@@ -26,3 +26,18 @@ run = "cargo build --locked --release --bin motd --target x86_64-unknown-linux-m
 
 [tasks.build-linux-arm64]
 run = "cargo build --locked --release --bin motd --target aarch64-unknown-linux-musl"
+
+[tasks.package-deb]
+run = "packaging/package-deb.sh"
+
+[tasks.package-release]
+run = "tools/build-arch"
+
+[tasks.verify-assets]
+run = "release/verify-assets.sh"
+
+[tasks.apt-index]
+run = "release/apt-index.sh"
+
+[tasks.workflow-lint]
+run = "tools/workflow-lint"

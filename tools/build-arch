@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+version=${1:-}
+arch=${2:-}
+out=${3:-}
+if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || -z $out || $out == / || $# != 3 ]]; then
+  echo 'usage: tools/build-arch VERSION amd64|arm64 OUTPUT_DIRECTORY' >&2
+  exit 2
+fi
+case $arch in
+  amd64) target=x86_64-unknown-linux-musl ;;
+  arm64) target=aarch64-unknown-linux-musl ;;
+  *) echo "Unsupported Linux architecture: $arch" >&2; exit 2 ;;
+esac
+
+public=release/public.pem
+if [[ ! -s $public || -L $public ]]; then
+  echo "Missing $public: provision the release verification key before packaging" >&2
+  exit 1
+fi
+# Accept only the Ed25519 SubjectPublicKeyInfo encoding, never a private key.
+der=$(openssl pkey -pubin -in "$public" -outform DER | od -An -v -tx1 | tr -d ' \n')
+if [[ ! $der =~ ^302a300506032b6570032100([0-9a-f]{64})$ || ${der:24} =~ ^0+$ ]]; then
+  echo "Expected a nonzero Ed25519 public key in $public" >&2
+  exit 1
+fi
+export MOTD_PUBLIC_KEY_HEX=${der:24} MOTD_VERSION=$version
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git show -s --format=%ct HEAD)}
+MOTD_BUILD_DATE=$(date -u -d "@$SOURCE_DATE_EPOCH" +%d%m%y)
+export MOTD_BUILD_DATE
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+build=(cargo build --release --locked --target "$target" --bin motd)
+binary="${CARGO_TARGET_DIR:-target}/$target/release/motd"
+"${build[@]}"
+install -m755 "$binary" "$stage/standalone"
+"${build[@]}" --features deb
+install -m755 "$binary" "$stage/deb"
+packaging/package-arch.sh "$version" "$arch" "$stage/standalone" "$stage/deb" "$out"
