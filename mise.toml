@@ -1,0 +1,22 @@
+[tools]
+rust = "1.100.1"
+shellcheck = "0.11.0"
+"aqua:rustsec/rustsec/cargo-audit" = "0.23.0"
+
+[tasks.build]
+run = "cargo build --locked --workspace"
+
+[tasks.format-check]
+run = "cargo fmt --check"
+
+[tasks.lint]
+run = "cargo clippy --locked --workspace -- -D warnings"
+
+[tasks.audit]
+run = "cargo audit"
+
+[tasks.build-linux-amd64]
+run = "cargo build --locked --release --workspace --target x86_64-unknown-linux-musl"
+
+[tasks.build-linux-arm64]
+run = "cargo build --locked --release --workspace --target aarch64-unknown-linux-musl"

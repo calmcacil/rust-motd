@@ -1,0 +1,15 @@
+[package]
+name = "motd-status-agent"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio.workspace = true
+tempfile.workspace = true
+httparse = "1"
