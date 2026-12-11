@@ -132,11 +132,7 @@ pub struct Saved {
 }
 
 pub fn read(path: &Path) -> Result<Option<Saved>> {
-    let file = match File::options()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_NOFOLLOW)
-        .open(path)
-    {
+    let file = match crate::pin_entry(path) {
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         result => result?,
     };

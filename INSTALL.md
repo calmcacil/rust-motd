@@ -39,7 +39,7 @@ Require exactly `v1.0.0` for this revision. Check the service runs `/usr/local/b
 
 ## New status service
 
-Choose one existing non-root workload owner with rootless Podman, Quadlets directly in `~/.config/containers/systemd`, and a working user manager and session bus. Set the dedicated reader group and actual reader login. Check the owner and runtime first:
+Choose one existing non-root workload owner with rootless Podman, Quadlets directly in `~/.config/containers/systemd`, and a working user manager and session bus. The installer needs `/usr/bin/curl` and `/usr/sbin/runuser` to verify the socket as the owner. Set the dedicated reader group and actual reader login. Check the owner and runtime first:
 
 ```bash
 owner=media

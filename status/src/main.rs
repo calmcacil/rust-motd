@@ -14,6 +14,14 @@ use nix::unistd::{User, geteuid, getuid};
 use cli::Command;
 use config::Config;
 
+// OpenOptions masks O_PATH. Pin the entry without following links or opening
+// sockets, devices or FIFOs for I/O before their type has been checked.
+fn pin_entry(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    use nix::fcntl::{OFlag, open};
+    let flags = OFlag::O_PATH | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
+    Ok(open(path, flags, nix::sys::stat::Mode::empty())?.into())
+}
+
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let command = args.next();

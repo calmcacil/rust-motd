@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
-use nix::libc::{O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, O_PATH};
+use nix::libc::{O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK};
 use nix::sys::stat::{Mode, umask};
 use nix::unistd::{Group, Uid};
 use tokio::net::{UnixListener, UnixStream};
@@ -126,10 +126,7 @@ impl Owner {
 }
 
 fn socket_entry(path: &Path) -> Result<Entry> {
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(O_PATH | O_NOFOLLOW)
-        .open(path)?;
+    let file = crate::pin_entry(path)?;
     ensure!(
         file.metadata()?.file_type().is_socket(),
         "refusing non-socket collision"
