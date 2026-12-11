@@ -9,6 +9,7 @@ pub(super) fn is_json(header: &str) -> bool {
     if !media_type.trim().eq_ignore_ascii_case("application/json") {
         return false;
     }
+    let mut seen = std::collections::HashMap::new();
     while !params.trim().is_empty() {
         let Some((name, value)) = params.split_once('=') else {
             return false;
@@ -17,33 +18,43 @@ pub(super) fn is_json(header: &str) -> bool {
             return false;
         }
         let value = value.trim_start();
-        if let Some(quoted) = value.strip_prefix('"') {
+        let parsed = if let Some(quoted) = value.strip_prefix('"') {
             // A quoted parameter may itself contain semicolons or escaped quotes.
             let mut chars = quoted.chars();
+            let mut literal = String::new();
             loop {
                 match chars.next() {
                     Some('"') => break,
                     Some('\\') => {
-                        chars.next();
+                        let Some(c) = chars.next() else {
+                            return false;
+                        };
+                        literal.push(c);
                     }
-                    Some(_) => (),
+                    Some(c) => literal.push(c),
                     None => return false,
                 }
             }
             let tail = chars.as_str().trim_start();
-            if tail.is_empty() {
-                return true;
-            }
-            let Some(next) = tail.strip_prefix(';') else {
-                return false;
+            params = match tail.strip_prefix(';') {
+                Some(next) => next,
+                None if tail.is_empty() => "",
+                None => return false,
             };
-            params = next;
+            literal
         } else {
             let (value, next) = value.split_once(';').unwrap_or((value, ""));
             if !token(value.trim()) {
                 return false;
             }
             params = next;
+            value.trim().to_owned()
+        };
+        if seen
+            .insert(name.trim().to_ascii_lowercase(), parsed.clone())
+            .is_some_and(|prior| prior != parsed)
+        {
+            return false;
         }
     }
     true

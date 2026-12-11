@@ -4,6 +4,7 @@ pub mod configure;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
+use crate::config::ConfigError;
 use crate::domain::{BUILD, Distribution, DriveReport, Issue, Level, Report};
 use crate::io::{clean, debug};
 use crate::status::{containers, drives};
@@ -43,8 +44,7 @@ fn dispatch(action: Invocation, out: &mut dyn Write) -> io::Result<ExitCode> {
             if let Err(message) =
                 configure::run(opts.config.as_deref(), opts.color, linux::default_interface)
             {
-                writeln!(io::stderr(), "{message}")?;
-                return Ok(ExitCode::FAILURE);
+                return config_failure(out, opts.color, message, true);
             }
         }
         Invocation::Update { force, color } => {
@@ -64,10 +64,62 @@ fn dispatch(action: Invocation, out: &mut dyn Write) -> io::Result<ExitCode> {
 }
 
 fn failure(out: &mut dyn Write, color: bool, message: &str) -> io::Result<ExitCode> {
+    error_line(out, color, message)?;
+    Ok(ExitCode::FAILURE)
+}
+
+fn error_line(out: &mut dyn Write, color: bool, message: &str) -> io::Result<()> {
     if color {
-        writeln!(out, "\x1b[0;31m{message}\x1b[0m")?;
+        writeln!(out, "\x1b[0;31m{message}\x1b[0m")
     } else {
-        writeln!(out, "{message}")?;
+        writeln!(out, "{message}")
+    }
+}
+
+fn config_failure(
+    out: &mut dyn Write,
+    color: bool,
+    error: ConfigError,
+    editing: bool,
+) -> io::Result<ExitCode> {
+    match error {
+        ConfigError::Legacy {
+            legacy,
+            replacement,
+            fallback,
+        } => {
+            error_line(
+                out,
+                color,
+                "Error: Legacy YAML config is no longer supported in MOTD 2.0.",
+            )?;
+            writeln!(
+                out,
+                "Found legacy config at: {legacy}\nCreate a JSON config at: {replacement}"
+            )?;
+            if let Some(path) = fallback {
+                writeln!(out, "Fallback JSON path: {path}")?;
+            }
+            writeln!(out, "See MIGRATE_v2.md for manual migration guidance.")?;
+        }
+        ConfigError::Unwritable(_) => {
+            error_line(out, color, &error.to_string())?;
+            let hint = "Create the file manually or use a writable path with -config.";
+            if color {
+                writeln!(out, "\x1b[0;33m{hint}\x1b[0m")?;
+            } else {
+                writeln!(out, "{hint}")?;
+            }
+        }
+        ConfigError::Save(_) => return failure(out, color, &error.to_string()),
+        ConfigError::Other(message) if editing => writeln!(io::stderr(), "{message}")?,
+        ConfigError::Other(message) => {
+            return failure(
+                out,
+                color,
+                &format!("Error loading configuration: {}", clean(&message)),
+            );
+        }
     }
     Ok(ExitCode::FAILURE)
 }
@@ -82,7 +134,7 @@ fn check(out: &mut dyn Write, opts: Options) -> io::Result<ExitCode> {
         ),
         Err(message) => vec![Issue {
             level: Level::Error,
-            message: clean(&message),
+            message: message.to_string(),
         }],
     };
     output::check(out, opts.color, &issues, opts.json)?;
@@ -97,20 +149,17 @@ fn report(out: &mut dyn Write, opts: Options) -> io::Result<ExitCode> {
     let color = opts.color;
     let settings = match config::load(opts.config.as_deref(), opts.no_config, opts.debug) {
         Ok(settings) => settings,
-        Err(message) if message.starts_with("Error: Legacy YAML") => {
-            return failure(out, color, &message);
-        }
-        Err(message) => {
-            return failure(
-                out,
-                color,
-                &format!("Error loading configuration: {}", clean(&message)),
-            );
-        }
+        Err(error) => return config_failure(out, color, error, false),
     };
     let selection = match opts.selection() {
         Ok(s) => s,
-        Err(message) => return failure(out, color, &format!("Error: {message}")),
+        Err(message) => {
+            debug(
+                opts.debug,
+                format_args!("Service selection failed: {message}"),
+            );
+            return failure(out, color, &format!("Error: {message}"));
+        }
     };
     let jobs = media::plan(&settings, &selection, opts.debug);
     let system = &settings.system;

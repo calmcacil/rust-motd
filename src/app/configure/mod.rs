@@ -1,6 +1,6 @@
 mod services;
 
-use crate::config::resolve_edit;
+use crate::config::{ConfigError, resolve_edit};
 use crate::domain::{DEFAULT_SOCKET, ServiceKind, SystemSettings};
 use crate::io::clean;
 use std::io::{self, BufRead, StdinLock, StdoutLock, Write};
@@ -10,7 +10,7 @@ pub fn run(
     path: Option<&Path>,
     color: bool,
     default_interface: fn() -> Option<String>,
-) -> Result<(), String> {
+) -> Result<(), ConfigError> {
     let (target, mut settings) = resolve_edit(path)?;
     let name = target.label();
     let mut wizard = Wizard {
@@ -33,9 +33,10 @@ pub fn run(
     }
     target
         .save(&settings)
-        .map_err(|e| format!("Error saving configuration: {e}"))?;
+        .map_err(|e| ConfigError::Save(clean(&e.to_string())))?;
     wizard.line("")?;
-    wizard.line(&wizard.style("0;32", &format!("Configuration saved to {name}")))
+    wizard.line(&wizard.style("0;32", &format!("Configuration saved to {name}")))?;
+    Ok(())
 }
 
 struct Wizard {

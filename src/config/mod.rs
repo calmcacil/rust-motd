@@ -14,7 +14,39 @@ use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-pub fn load(path: Option<&Path>, no_config: bool, debug_enabled: bool) -> Result<Settings, String> {
+pub enum ConfigError {
+    Legacy {
+        legacy: String,
+        replacement: String,
+        fallback: Option<String>,
+    },
+    Unwritable(String),
+    Save(String),
+    Other(String),
+}
+
+impl From<String> for ConfigError {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Legacy { legacy, .. } => write!(f, "legacy YAML config detected at {legacy}"),
+            Self::Unwritable(path) => write!(f, "Cannot write to {path}"),
+            Self::Save(message) => write!(f, "Error saving configuration: {message}"),
+            Self::Other(message) => f.write_str(message),
+        }
+    }
+}
+
+pub fn load(
+    path: Option<&Path>,
+    no_config: bool,
+    debug_enabled: bool,
+) -> Result<Settings, ConfigError> {
     if no_config {
         debug(debug_enabled, "Config loading skipped by -no-config");
         debug(debug_enabled, "Using system-only defaults");
@@ -50,7 +82,7 @@ fn discover(
     path: Option<&Path>,
     debug_enabled: bool,
     editing: bool,
-) -> Result<(PathBuf, bool), String> {
+) -> Result<(PathBuf, bool), ConfigError> {
     let exists = |path: &Path| {
         metadata(path).map(|m| m.is_some()).map_err(|e| {
             let mut error = format!("failed to stat config file {}: {e}", label(path));
@@ -63,10 +95,7 @@ fn discover(
     if let Some(path) = path.filter(|p| !p.to_string_lossy().trim().is_empty()) {
         let found = exists(path)?;
         if !found && !editing {
-            return Err(format!(
-                "explicit config file does not exist: {}",
-                label(path)
-            ));
+            return Err(format!("explicit config file does not exist: {}", label(path)).into());
         }
         return Ok((path.to_owned(), found));
     }
@@ -86,16 +115,11 @@ fn discover(
         for extension in ["yml", "yaml"] {
             let legacy = path.with_extension(extension);
             if exists(&legacy)? {
-                let mut message = format!(
-                    "Error: Legacy YAML config is no longer supported in MOTD 2.0.\nFound legacy config at: {}\nCreate a JSON config at: {}",
-                    label(&legacy),
-                    label(path)
-                );
-                if let Some(fallback) = paths.get(1) {
-                    message.push_str(&format!("\nFallback JSON path: {}", label(fallback)));
-                }
-                message.push_str("\nSee MIGRATE_v2.md for manual migration guidance.");
-                return Err(message);
+                return Err(ConfigError::Legacy {
+                    legacy: label(&legacy),
+                    replacement: label(path),
+                    fallback: paths.get(1).map(|p| label(p)),
+                });
             }
         }
     }
@@ -126,7 +150,13 @@ fn read(path: &Path, debug_enabled: bool, editing: bool) -> Result<(Settings, Me
         .read(true)
         .custom_flags(flags.bits() as i32)
         .open(path)
-        .map_err(failure)?;
+        .map_err(|e| {
+            if e.kind() == io::ErrorKind::PermissionDenied {
+                format!("failed to read config file {name}: open {name}: permission denied")
+            } else {
+                failure(e)
+            }
+        })?;
     let meta = file.metadata().map_err(failure)?;
     if !meta.is_file() {
         return Err(not_regular());

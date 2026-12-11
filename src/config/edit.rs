@@ -1,4 +1,4 @@
-use super::{discover, label, metadata, read};
+use super::{ConfigError, discover, label, metadata, read};
 use crate::domain::Settings;
 use rustix::fs::OFlags;
 use std::fs::{self, File, Metadata, OpenOptions, Permissions};
@@ -29,12 +29,10 @@ fn preflight(dir: &Path) -> io::Result<File> {
     Ok(directory)
 }
 
-pub(crate) fn resolve_edit(path: Option<&Path>) -> Result<(EditTarget, Settings), String> {
+pub(crate) fn resolve_edit(path: Option<&Path>) -> Result<(EditTarget, Settings), ConfigError> {
     let (path, exists) = discover(path, false, true)?;
     let dir = parent(&path);
-    let directory = preflight(dir).map_err(|e| format!(
-        "Cannot write to {}: {e}\nCreate the file manually or use a writable path with -config.", label(dir)
-    ))?;
+    let directory = preflight(dir).map_err(|_| ConfigError::Unwritable(label(dir)))?;
     let (settings, original) = if exists {
         let (settings, meta) =
             read(&path, false, true).map_err(|e| format!("Error loading configuration: {e}"))?;

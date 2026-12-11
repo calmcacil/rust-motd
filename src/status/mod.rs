@@ -20,10 +20,15 @@ fn observation(raw: &str) -> Option<jiff::Timestamp> {
     };
     if !fraction.is_empty()
         && (!fraction.starts_with(b".")
-            || !(2..=10).contains(&fraction.len())
+            || fraction.len() < 2
             || !fraction[1..].iter().all(u8::is_ascii_digit))
     {
         return None;
+    }
+    // Go accepts finer precision on the wire, truncating to nanoseconds.
+    if fraction.len() > 10 {
+        let zone = raw.get(19 + fraction.len()..)?;
+        return format!("{}{zone}", raw.get(..29)?).parse().ok();
     }
     raw.parse().ok()
 }
