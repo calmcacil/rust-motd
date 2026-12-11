@@ -8,5 +8,7 @@
 
 - [Product contract](specs/linux-parity/PRODUCT.md) - CLI, configuration, terminal and JSON behavior, integrations, installation and rollback.
 - [Compatibility baseline](specs/linux-parity/BASELINE.md) - pinned Go sources, observed behavior and conflict decisions.
+- [Technical plan](specs/linux-parity/TECH.md) - Rust architecture, protocols, build targets and parallel work assignments.
+- [Verification matrix](specs/linux-parity/VERIFICATION.md) - real-command evidence required for parity on both architectures.
 
 GitHub Actions activation is deferred until implementation and local verification are complete.
