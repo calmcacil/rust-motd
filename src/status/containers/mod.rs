@@ -3,7 +3,7 @@ mod response;
 
 use crate::domain::*;
 use crate::io::clean;
-use chrono::{TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 use reqwest::{StatusCode, blocking::Client, header, redirect, retry};
 use std::fs;
 use std::io::{ErrorKind, Read};
@@ -15,7 +15,7 @@ const BODY_LIMIT: u64 = 1024 * 1024;
 
 struct Agent<'a> {
     path: &'a str,
-    max_age: TimeDelta,
+    max_age: SignedDuration,
 }
 
 impl<'a> Agent<'a> {
@@ -26,7 +26,7 @@ impl<'a> Agent<'a> {
             _ => return Err("container_status.socket_path must be absolute"),
         };
         let max_age = match settings.max_age.trim() {
-            "" => TimeDelta::seconds(30),
+            "" => SignedDuration::from_secs(30),
             value => {
                 age::parse(value).ok_or("container_status.max_age must be a positive duration")?
             }
@@ -81,7 +81,7 @@ impl<'a> Agent<'a> {
         if body.len() as u64 > BODY_LIMIT {
             return Err("container status response exceeds 1 MiB".into());
         }
-        Ok(response::decode(&body, Utc::now(), self.max_age)?)
+        Ok(response::decode(&body, Timestamp::now(), self.max_age)?)
     }
 }
 

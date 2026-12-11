@@ -19,20 +19,22 @@ pub(super) fn sessions(body: &[u8]) -> Option<MediaResult> {
                 match depth {
                     0 if seen_root => return None,
                     0 => seen_root = true,
-                    1 => video = tag.as_ref() == b"Video",
+                    1 => video = tag.as_ref() == "Video",
                     _ => {}
                 }
                 for attribute in element.attributes() {
                     let attribute = attribute.ok()?;
-                    let value = attribute.unescape_value().ok()?;
+                    let value = attribute
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .ok()?;
                     match (depth, tag.as_ref(), attribute.key.local_name().as_ref()) {
-                        (0, _, b"size") => active = value.trim().parse().ok()?,
-                        (2, b"TranscodeSession", b"videoDecision")
+                        (0, _, "size") => active = value.trim().parse().ok()?,
+                        (2, "TranscodeSession", "videoDecision")
                             if video && value == "transcode" =>
                         {
                             transcodes += 1
                         }
-                        (2, b"Session", b"bandwidth") if video => {
+                        (2, "Session", "bandwidth") if video => {
                             bandwidth += i128::from(value.trim().parse::<i64>().ok()?);
                         }
                         _ => {}
@@ -41,17 +43,14 @@ pub(super) fn sessions(body: &[u8]) -> Option<MediaResult> {
                 depth += 1;
             }
             Event::End(_) => depth = depth.checked_sub(1)?,
-            Event::Text(text) if depth == 0 && !text.iter().all(u8::is_ascii_whitespace) => {
+            Event::Text(text) if depth == 0 && !text.trim_ascii().is_empty() => {
                 return None;
             }
             Event::DocType(_) => return None,
             Event::CData(_) | Event::GeneralRef(_) if depth == 0 => return None,
             Event::GeneralRef(reference) => {
                 if reference.resolve_char_ref().ok()?.is_none()
-                    && !matches!(
-                        reference.as_ref(),
-                        b"lt" | b"gt" | b"amp" | b"apos" | b"quot"
-                    )
+                    && !matches!(reference.as_ref(), "lt" | "gt" | "amp" | "apos" | "quot")
                 {
                     return None;
                 }

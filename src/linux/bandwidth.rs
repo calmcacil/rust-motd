@@ -1,7 +1,7 @@
 use super::helpers::{self, Helper};
 use crate::domain::Bandwidth;
 use crate::io::debug;
-use chrono::{Datelike, Local};
+use jiff::Zoned;
 use serde::Deserialize;
 use std::fs;
 
@@ -66,8 +66,8 @@ struct Month {
 
 #[derive(Deserialize)]
 struct Date {
-    year: i32,
-    month: u32,
+    year: i16,
+    month: i8,
 }
 
 fn monthly_usage(output: &[u8], preferred: &str) -> Option<Bandwidth> {
@@ -78,7 +78,7 @@ fn monthly_usage(output: &[u8], preferred: &str) -> Option<Bandwidth> {
         .find(|i| i.id.as_deref() == Some(preferred))
         .or_else(|| data.interfaces.first())?;
     let months = &interface.traffic.month;
-    let today = Local::now().date_naive();
+    let today = Zoned::now().date();
     let month = months
         .iter()
         .find(|m| m.date.year == today.year() && m.date.month == today.month())
@@ -86,6 +86,6 @@ fn monthly_usage(output: &[u8], preferred: &str) -> Option<Bandwidth> {
     Some(Bandwidth {
         rx: month.rx,
         tx: month.tx,
-        factor: f64::from(today.num_days_in_month()) / f64::from(today.day()),
+        factor: f64::from(today.days_in_month()) / f64::from(today.day()),
     })
 }

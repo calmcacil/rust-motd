@@ -1,5 +1,5 @@
 use crate::domain::{ContainerSummary, Workload};
-use chrono::{DateTime, TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 
 pub(super) fn is_json(header: &str) -> bool {
@@ -58,8 +58,8 @@ fn token(value: &str) -> bool {
 
 pub(super) fn decode(
     body: &[u8],
-    received: DateTime<Utc>,
-    max_age: TimeDelta,
+    received: Timestamp,
+    max_age: SignedDuration,
 ) -> Result<ContainerSummary, &'static str> {
     let document: Value =
         serde_json::from_slice(body).map_err(|_| "invalid container status JSON")?;
@@ -68,12 +68,10 @@ pub(super) fn decode(
     }
     let observed = document["observed_at"]
         .as_str()
-        .filter(|s| matches!(s.as_bytes().get(10), Some(b'T' | b't')))
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .ok_or("container status timestamp is invalid")?
-        .to_utc();
-    let age = received - observed;
-    if age < TimeDelta::seconds(-5) {
+        .and_then(crate::status::observation)
+        .ok_or("container status timestamp is invalid")?;
+    let age = received.duration_since(observed);
+    if age < SignedDuration::from_secs(-5) {
         return Err("container status timestamp is invalid");
     }
     if age > max_age {
@@ -99,10 +97,9 @@ pub(super) fn decode(
     } else {
         format!("{online} of {total} online")
     };
-    let timestamp = observed.format("%Y-%m-%dT%H:%M:%S.%9f").to_string();
     Ok(ContainerSummary {
         protocol_version: 1,
-        observed_at: format!("{}Z", timestamp.trim_end_matches('0').trim_end_matches('.')),
+        observed_at: observed.to_string(),
         online,
         total,
         status,

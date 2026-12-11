@@ -1,7 +1,7 @@
-use chrono::TimeDelta;
+use jiff::SignedDuration;
 
 // Go durations are sums of decimal components, truncated to nanoseconds per unit.
-pub(super) fn parse(value: &str) -> Option<TimeDelta> {
+pub(super) fn parse(value: &str) -> Option<SignedDuration> {
     let mut rest = value.strip_prefix('+').unwrap_or(value);
     let mut total = 0i64;
     while !rest.is_empty() {
@@ -33,7 +33,7 @@ pub(super) fn parse(value: &str) -> Option<TimeDelta> {
         total = total.checked_add(fractional_nanos(fraction, nanos))?;
         rest = next;
     }
-    (total > 0).then(|| TimeDelta::nanoseconds(total))
+    (total > 0).then(|| SignedDuration::from_nanos(total))
 }
 
 fn fractional_nanos(digits: &str, nanos: i64) -> i64 {
