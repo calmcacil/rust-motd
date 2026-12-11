@@ -1,0 +1,30 @@
+[package]
+name = "rust-motd"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "motd"
+path = "src/main.rs"
+
+[features]
+deb = []
+
+[dependencies]
+chrono = "0.4"
+ed25519-dalek = "2.2"
+quick-xml = { version = "0.38", features = ["serialize"] }
+reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "rustls-tls-native-roots", "gzip"] }
+rustix = { version = "1", features = ["fs", "system", "termios", "process"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+unicode-segmentation = "1"
+unicode-width = "0.2"
+
+[profile.release]
+strip = true

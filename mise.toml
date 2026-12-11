@@ -1,0 +1,15 @@
+[tools]
+rust = "1.100.1"
+zig = "0.14.1"
+
+[tasks.build]
+run = """
+cargo build --locked --bin motd
+install -Dm755 target/debug/motd bin/motd
+"""
+
+[tasks.format-check]
+run = "cargo fmt --check"
+
+[tasks.lint]
+run = "cargo clippy --locked --all-features -- -D warnings"

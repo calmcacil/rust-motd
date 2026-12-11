@@ -1,0 +1,22 @@
+Usage: motd [OPTIONS]
+Display Message of the Day (MOTD) with system and media service statistics.
+
+Options:
+  -h              Show this help message
+  -v              Show version information
+  -d              Enable debug mode
+  -config PATH    Load config from a specific JSON file
+  -no-config      Skip config loading and show system information only
+  -json           Output machine-readable JSON
+  -no-color       Disable ANSI colors
+  -services LIST  Only show selected media services (comma-separated)
+
+Commands:
+  self-update     Update standalone builds from GitHub (disabled in Debian packages)
+  configure       Create or edit the config file
+  check-config    Validate configuration and print diagnostics
+
+Configuration Files:
+  Optional; only required for media integrations or custom system paths.
+  ~/.config/motd/config.json   (highest priority)
+  /opt/motd/config.json        (fallback)
