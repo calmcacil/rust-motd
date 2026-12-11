@@ -1,0 +1,19 @@
+{
+  "services": {
+    "plex": [],
+    "jellyfin": [],
+    "sonarr": [],
+    "radarr": [],
+    "seerr": []
+  },
+  "system": {
+    "container_status": {
+      "socket_path": "/var/run/motd-status/agent.sock",
+      "max_age": "30s"
+    },
+    "tank_mount": "/mnt/tank",
+    "network": {
+      "interface": "eth0"
+    }
+  }
+}
