@@ -30,7 +30,7 @@ impl<'de> Visitor<'de> for Ordered {
     fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Value, M::Error> {
         let mut fields = Vec::new();
         while let Some((key, value)) = map.next_entry::<String, Value>()? {
-            fields.push((key.to_lowercase().replace('\u{017f}', "s"), value));
+            fields.push((key, value));
         }
         Ok(Value::Object(fields))
     }
@@ -62,11 +62,29 @@ impl<'de> Visitor<'de> for Ordered {
 }
 
 impl Value {
-    fn fields(self, key: &str) -> Result<Vec<(String, Self)>, String> {
+    fn mismatch(&self, path: &str, expected: &str) -> String {
+        let kind = match self {
+            Self::Object(_) => "object",
+            Self::Array(_) => "array",
+            Self::Text(_) => "string",
+            Self::Bool(_) => "bool",
+            Self::Number => "number",
+            Self::Null => "null",
+        };
+        // Preserve the reference checker's public diagnostics, including type names.
+        let target = match path {
+            "" => "Go value".into(),
+            _ if expected == "config.ServiceConfig" => format!(".{path}"),
+            _ => format!("Go struct field .{path}"),
+        };
+        format!("json: cannot unmarshal {kind} into {target} of type {expected}")
+    }
+
+    fn fields(self, key: &str, expected: &str) -> Result<Vec<(String, Self)>, String> {
         match self {
             Self::Object(fields) => Ok(fields),
             Self::Null => Ok(vec![]),
-            _ => Err(format!("{key} must be a JSON object")),
+            _ => Err(self.mismatch(key, expected)),
         }
     }
 
@@ -74,7 +92,7 @@ impl Value {
         match self {
             Self::Text(value) => *target = value,
             Self::Null => (),
-            _ => return Err(format!("{key} must be a string")),
+            _ => return Err(self.mismatch(key, "string")),
         }
         Ok(())
     }
@@ -83,7 +101,7 @@ impl Value {
         match self {
             Self::Bool(value) => *target = value,
             Self::Null => (),
-            _ => return Err(format!("{key} must be a boolean")),
+            _ => return Err(self.mismatch(key, "bool")),
         }
         Ok(())
     }
@@ -93,18 +111,53 @@ fn unknown(key: &str) -> String {
     format!("json: unknown field {:?}", clean(key))
 }
 
+fn folded(key: &str) -> String {
+    key.to_lowercase().replace('\u{017f}', "s")
+}
+
+fn syntax(data: &[u8], error: serde_json::Error) -> String {
+    if error.is_eof() {
+        return if data.trim_ascii().is_empty() {
+            "EOF"
+        } else {
+            "unexpected EOF"
+        }
+        .into();
+    }
+    let message = error.to_string();
+    let context = if message.starts_with("expected value") {
+        "looking for beginning of value"
+    } else if message.starts_with("key must be a string") {
+        "looking for beginning of object key string"
+    } else {
+        return message;
+    };
+    let byte = data
+        .split(|b| *b == b'\n')
+        .nth(error.line().saturating_sub(1))
+        .and_then(|line| line.get(error.column().saturating_sub(1)));
+    match byte {
+        Some(&b) if b.is_ascii_graphic() => {
+            format!("invalid character {:?} {context}", char::from(b))
+        }
+        _ => message,
+    }
+}
+
 pub(super) fn decode(data: &[u8]) -> Result<Settings, String> {
     let mut decoder = serde_json::Deserializer::from_slice(data);
-    let Value::Object(fields) = Value::deserialize(&mut decoder).map_err(|e| e.to_string())? else {
-        return Err("config file must contain a JSON object".into());
+    let fields = match Value::deserialize(&mut decoder).map_err(|e| syntax(data, e))? {
+        Value::Object(fields) => fields,
+        Value::Null => return Err("config file must contain a JSON object".into()),
+        other => return Err(other.mismatch("", "config.Config")),
     };
     decoder
         .end()
         .map_err(|_| "config file must contain a single JSON object")?;
     for (key, value) in &fields {
-        if key == "system"
+        if folded(key) == "system"
             && let Value::Object(system) = value
-            && system.iter().any(|(k, _)| k == "compose_dir")
+            && system.iter().any(|(k, _)| folded(k) == "compose_dir")
         {
             return Err("system.compose_dir was removed; configure system.container_status.socket_path for motd-status-agent".into());
         }
@@ -112,20 +165,25 @@ pub(super) fn decode(data: &[u8]) -> Result<Settings, String> {
 
     let mut settings = Settings::default();
     for (key, value) in fields {
-        match key.as_str() {
+        match folded(&key).as_str() {
             "system" => system(&mut settings.system, value)?,
             "services" => {
-                for (family, items) in value.fields(&key)? {
+                for (family, items) in value.fields("services", "object")? {
                     let kind = ServiceKind::ALL
                         .into_iter()
-                        .find(|kind| kind.name().eq_ignore_ascii_case(&family))
+                        .find(|kind| kind.name().eq_ignore_ascii_case(&folded(&family)))
                         .ok_or_else(|| unknown(&family))?;
+                    let path = format!("services.{}", kind.name().to_ascii_lowercase());
                     let entries = match items {
                         Value::Null => None,
-                        Value::Array(items) => {
-                            Some(items.into_iter().map(service).collect::<Result<_, _>>()?)
-                        }
-                        _ => return Err(format!("services.{family} must be an array or null")),
+                        Value::Array(items) => Some(
+                            items
+                                .into_iter()
+                                .enumerate()
+                                .map(|(index, item)| service(item, &format!("{path}.{index}")))
+                                .collect::<Result<_, _>>()?,
+                        ),
+                        _ => return Err(items.mismatch(&path, "[]config.ServiceConfig")),
                     };
                     settings.services.insert(kind, entries);
                 }
@@ -137,25 +195,32 @@ pub(super) fn decode(data: &[u8]) -> Result<Settings, String> {
 }
 
 fn system(system: &mut SystemSettings, input: Value) -> Result<(), String> {
-    for (key, value) in input.fields("system")? {
-        match key.as_str() {
-            "tank_mount" => value.string(&key, &mut system.tank_mount)?,
-            "drive_health" => value.boolean(&key, &mut system.drive_health)?,
+    for (key, value) in input.fields("system", "config.SystemConfig")? {
+        match folded(&key).as_str() {
+            "tank_mount" => value.string("system.tank_mount", &mut system.tank_mount)?,
+            "drive_health" => value.boolean("system.drive_health", &mut system.drive_health)?,
             "network" => {
-                for (field, value) in value.fields(&key)? {
-                    if field != "interface" {
+                for (field, value) in value.fields("system.network", "config.NetworkConfig")? {
+                    if folded(&field) != "interface" {
                         return Err(unknown(&field));
                     }
-                    value.string(&field, &mut system.network.interface)?;
+                    value.string("system.network.interface", &mut system.network.interface)?;
                 }
             }
             "container_status" if matches!(value, Value::Null) => system.container_status = None,
             "container_status" => {
                 let status = system.container_status.get_or_insert_default();
-                for (field, value) in value.fields(&key)? {
-                    match field.as_str() {
-                        "socket_path" => value.string(&field, &mut status.socket_path)?,
-                        "max_age" => value.string(&field, &mut status.max_age)?,
+                for (field, value) in
+                    value.fields("system.container_status", "config.ContainerStatusConfig")?
+                {
+                    match folded(&field).as_str() {
+                        "socket_path" => value.string(
+                            "system.container_status.socket_path",
+                            &mut status.socket_path,
+                        )?,
+                        "max_age" => {
+                            value.string("system.container_status.max_age", &mut status.max_age)?
+                        }
                         _ => return Err(unknown(&field)),
                     }
                 }
@@ -166,15 +231,17 @@ fn system(system: &mut SystemSettings, input: Value) -> Result<(), String> {
     Ok(())
 }
 
-fn service(input: Value) -> Result<ServiceEntry, String> {
+fn service(input: Value, path: &str) -> Result<ServiceEntry, String> {
     let mut entry = ServiceEntry::default();
-    for (key, value) in input.fields("service entry")? {
-        match key.as_str() {
-            "name" => value.string(&key, &mut entry.name)?,
-            "url" => value.string(&key, &mut entry.url)?,
-            "token" => value.string(&key, &mut entry.token)?,
-            "api_key" => value.string(&key, &mut entry.api_key)?,
-            "enabled" => value.boolean(&key, &mut entry.enabled)?,
+    for (key, value) in input.fields(path, "config.ServiceConfig")? {
+        let field = folded(&key);
+        let name = format!("{path}.{field}");
+        match field.as_str() {
+            "name" => value.string(&name, &mut entry.name)?,
+            "url" => value.string(&name, &mut entry.url)?,
+            "token" => value.string(&name, &mut entry.token)?,
+            "api_key" => value.string(&name, &mut entry.api_key)?,
+            "enabled" => value.boolean(&name, &mut entry.enabled)?,
             _ => return Err(unknown(&key)),
         }
     }
