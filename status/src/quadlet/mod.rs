@@ -19,8 +19,9 @@ const FORMAT: &str =
 pub async fn collect(home: &Path, deadline: Instant) -> Result<Vec<Workload>, CollectError> {
     let result = timeout_at(deadline, async {
         let definitions = inventory::read(home).await?;
-        let podman = command::podman()
+        let podman = tokio::task::spawn_blocking(|| crate::config::executable("podman"))
             .await
+            .map_err(|_| CollectError::Internal)?
             .ok_or(CollectError::RuntimeUnavailable)?;
         let mut jobs = JoinSet::new();
         let mut rows = Vec::with_capacity(definitions.len());
@@ -35,7 +36,6 @@ pub async fn collect(home: &Path, deadline: Instant) -> Result<Vec<Workload>, Co
             };
             rows.push(row.map_err(|_| CollectError::Internal)?);
         }
-        rows.sort_unstable_by(|a, b| a.name.cmp(&b.name));
         Ok(rows)
     })
     .await;

@@ -64,13 +64,8 @@ async fn handle(mut stream: UnixStream, home: Option<&Path>) {
                         Ok(1) => Err(Failure::BadRequest),
                         _ => return,
                     },
-                    result = crate::quadlet::collect(home, deadline) => {
-                        if Instant::now() >= deadline {
-                            Err(Failure::Collection(CollectError::Timeout))
-                        } else {
-                            result.map_err(Failure::Collection).and_then(snapshot)
-                        }
-                    }
+                    result = crate::quadlet::collect(home, deadline) =>
+                        result.map_err(Failure::Collection).and_then(snapshot),
                 }
             }
             None => Err(Failure::Busy),

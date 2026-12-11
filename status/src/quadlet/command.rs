@@ -1,6 +1,5 @@
-use std::{env, io, path::PathBuf, process::Stdio};
+use std::{io, process::Stdio};
 
-use nix::unistd::{AccessFlags, access};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
     process::Command,
@@ -10,18 +9,6 @@ use tokio::{
 
 static PROCESSES: Semaphore = Semaphore::const_new(32);
 const MAX_BYTES: usize = 256 * 1024;
-
-pub(super) async fn podman() -> Option<PathBuf> {
-    let path = env::var_os("PATH")?;
-    tokio::task::spawn_blocking(move || {
-        env::split_paths(&path)
-            .map(|dir| dir.join("podman"))
-            .find(|file| file.is_file() && access(file, AccessFlags::X_OK).is_ok())
-            .filter(|file| file.is_absolute())
-    })
-    .await
-    .ok()?
-}
 
 async fn read(stream: impl AsyncRead + Unpin) -> io::Result<Vec<u8>> {
     let mut data = Vec::new();

@@ -1,9 +1,9 @@
 use std::env;
-use std::fs::{self, File};
-use std::os::unix::fs::PermissionsExt;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
+use nix::unistd::{AccessFlags, access};
 use serde::{Deserialize, Serialize};
 
 pub const GROUP: &str = "motd-status";
@@ -15,6 +15,13 @@ pub fn default_path(home: &Path) -> PathBuf {
 
 pub fn current_path() -> PathBuf {
     default_path(Path::new(&env::var_os("HOME").unwrap_or_default()))
+}
+
+pub fn executable(name: &str) -> Option<PathBuf> {
+    env::split_paths(&env::var_os("PATH")?)
+        .map(|dir| dir.join(name))
+        .find(|path| path.is_file() && access(path, AccessFlags::X_OK).is_ok())
+        .filter(|path| path.is_absolute())
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -37,7 +44,10 @@ impl Config {
             anyhow::anyhow!("open {}: {reason}", path.display())
         })?;
         let mut document: serde_json::Value =
-            serde_json::from_reader(std::io::BufReader::new(file)).context("parse config")?;
+            match serde_json::from_reader(std::io::BufReader::new(file)) {
+                Err(error) if error.is_eof() => bail!("parse config: unexpected end of JSON input"),
+                result => result.context("parse config")?,
+            };
         // Go accepts null for scalar fields and matches field names case-insensitively.
         if document.is_null() {
             document = serde_json::Value::Object(Default::default());
@@ -76,14 +86,11 @@ impl Config {
                 self.user
             );
         }
-        let path = env::var_os("PATH").unwrap_or_default();
         for command in ["podman", "systemctl"] {
-            let available = env::split_paths(&path).any(|dir| {
-                dir.is_absolute()
-                    && fs::metadata(dir.join(command))
-                        .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-            });
-            ensure!(available, "{command} is not available in PATH");
+            ensure!(
+                executable(command).is_some(),
+                "{command} is not available in PATH"
+            );
         }
         println!(
             "configuration is valid: socket={} group={} linger={}",
