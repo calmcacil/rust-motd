@@ -1,0 +1,75 @@
+name: Release preparation
+on:
+  # Only main push CI; gates.py re-reads the exact run, head and Required result before issuing a token.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    environment: release-prepare
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.gate.outputs.action }}
+      sha: ${{ steps.gate.outputs.sha }}
+      tag: ${{ steps.gate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}
+        run: python3 -B release/gates.py prepare
+      - id: app
+        if: steps.gate.outputs.action == 'prepare'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - if: steps.gate.outputs.action == 'prepare'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}
+        run: python3 -B release/gates.py reconcile
+      - if: steps.gate.outputs.action == 'prepare'
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ steps.app.outputs.token }}
+          config-file: release/please.json
+          manifest-file: release/manifest.json
+          skip-github-release: true
+
+  dispatch:
+    needs: prepare
+    if: github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' && needs.prepare.outputs.action == 'dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          MODE: ${{ vars.RELEASE_MODE == 'publish' && 'publish' || 'rehearse' }}
+        run: gh workflow run publish-release.yml --repo calmcacil/rust-motd --ref main -f mode="$MODE" -f sha="$SHA" -f tag="$TAG"
