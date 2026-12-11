@@ -1,0 +1,11 @@
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+
+[env]
+CC_aarch64_unknown_linux_musl = { value = "tools/musl-cc", relative = true }
+CC_x86_64_unknown_linux_musl = { value = "tools/musl-cc", relative = true }
+AR_aarch64_unknown_linux_musl = "ar"
+AR_x86_64_unknown_linux_musl = "ar"

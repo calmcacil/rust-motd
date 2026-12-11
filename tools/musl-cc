@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+# cc-rs adds a Rust triple; Zig needs the same target without its vendor.
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    --target=*) ;;
+    *) args+=("$arg") ;;
+  esac
+done
+exec zig cc -target "${TARGET/-unknown/}" "${args[@]}"

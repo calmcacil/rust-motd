@@ -13,9 +13,9 @@ path = "src/main.rs"
 deb = []
 
 [dependencies]
-chrono = "0.4"
-ed25519-dalek = "2.2"
-quick-xml = { version = "0.38", features = ["serialize"] }
+jiff = "0.2"
+ed25519-dalek = "3"
+quick-xml = { version = "0.42", features = ["serialize"] }
 reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "rustls-tls-native-roots", "gzip"] }
 rustix = { version = "1", features = ["fs", "system", "termios", "process"] }
 semver = "1"

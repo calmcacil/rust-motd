@@ -1,6 +1,13 @@
 [tools]
 rust = "1.100.1"
 zig = "0.14.1"
+shellcheck = "0.11.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:rustsec/rustsec/cargo-audit" = "0.23.0"
+zizmor = "1.33.1"
+
+[tasks.audit]
+run = "cargo audit"
 
 [tasks.build]
 run = """
@@ -13,3 +20,9 @@ run = "cargo fmt --check"
 
 [tasks.lint]
 run = "cargo clippy --locked --all-features -- -D warnings"
+
+[tasks.build-linux-amd64]
+run = "cargo build --locked --release --bin motd --target x86_64-unknown-linux-musl"
+
+[tasks.build-linux-arm64]
+run = "cargo build --locked --release --bin motd --target aarch64-unknown-linux-musl"
