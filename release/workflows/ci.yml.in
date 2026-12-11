@@ -1,0 +1,135 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  merge_group:
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.10.8
+          cache: false
+      - name: Conventional title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|refactor|docs|style|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^[:space:]].*'
+          [[ $TITLE =~ $pattern ]] || { echo '::error::Expected a conventional PR title'; exit 1; }
+      - name: Locked Rust checks
+        run: |
+          cargo metadata --locked --format-version 1 >/dev/null
+          mise run format-check
+          mise run lint
+          git diff --exit-code HEAD -- Cargo.toml Cargo.lock
+      - name: Shell and workflow checks
+        shell: bash
+        run: |
+          mapfile -t scripts < <(git ls-files '*.sh' 'tools/*' | while read -r file; do
+            if head -1 "$file" | grep -Eq '^#!.*(ba)?sh$'; then echo "$file"; fi
+          done)
+          for file in "${scripts[@]}"; do bash -n "$file"; done
+          mise exec shellcheck@0.11.0 -- shellcheck "${scripts[@]}"
+          mise run workflow-lint
+          mise exec aqua:rhysd/actionlint@1.7.12 -- actionlint .github/workflows/*.yml
+          mise exec zizmor@1.33.1 -- zizmor --offline .github/workflows/*.yml
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress './**/*.md'
+          fail: true
+
+  builds:
+    name: Build (linux/${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Package and inspect both modes
+        env:
+          SHA: ${{ github.sha }}
+          LINUX_BUILD_IMAGE: ${{ vars.LINUX_BUILD_IMAGE }}
+          ARCH: ${{ matrix.arch }}
+          TZ: UTC
+        run: |
+          TAG=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          export TAG
+          release/native-build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-${{ github.run_id }}-${{ github.sha }}-${{ matrix.arch }}
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  vulnerabilities:
+    name: Vulnerabilities
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.10.8
+          cache: false
+      - run: mise run audit
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: moderate
+          license-check: false
+          comment-summary-in-pr: never
+
+  required:
+    name: Required
+    if: always()
+    needs: [quality, builds, vulnerabilities, dependency-review]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+          DEPENDENCIES: ${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}
+        run: |
+          jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<<"$RESULTS" >> "$GITHUB_STEP_SUMMARY"
+          jq -e --arg dep "$DEPENDENCIES" 'map_values(.result) == {quality:"success", builds:"success", vulnerabilities:"success", "dependency-review":$dep}' <<<"$RESULTS"

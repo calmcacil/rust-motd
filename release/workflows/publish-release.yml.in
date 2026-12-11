@@ -1,0 +1,201 @@
+name: Publish Release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [rehearse, publish, recover]
+        required: true
+        default: rehearse
+      sha:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: ${{ inputs.mode == 'rehearse' && format('rehearse-{0}', inputs.sha) || 'publish-stable' }}
+  cancel-in-progress: false
+env:
+  RELEASE_MODE: ${{ vars.RELEASE_MODE }}
+  LINUX_BUILD_IMAGE: ${{ vars.LINUX_BUILD_IMAGE }}
+  TZ: UTC
+
+jobs:
+  resolve:
+    name: Resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+      tag: ${{ steps.gate.outputs.tag }}
+      epoch: ${{ steps.gate.outputs.epoch }}
+      public: ${{ steps.gate.outputs.public }}
+    steps:
+      - if: github.repository != 'calmcacil/rust-motd' || github.ref != 'refs/heads/main'
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_APP_LOGIN: ${{ vars.RELEASE_APP_LOGIN }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
+          MODE: ${{ inputs.mode }}
+        run: python3 -B release/gates.py resolve
+
+  tag:
+    needs: resolve
+    if: github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' && inputs.mode == 'publish' && needs.resolve.outputs.public == 'no'
+    runs-on: ubuntu-24.04
+    environment: release-tag
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: python3 -B release/gates.py tag
+
+  build:
+    name: Build (linux/${{ matrix.arch }})
+    needs: [resolve, tag]
+    if: >-
+      !cancelled() && needs.resolve.result == 'success' &&
+      (inputs.mode == 'rehearse' || (needs.resolve.outputs.public == 'no' &&
+      (inputs.mode == 'recover' || needs.tag.result == 'success')))
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      SOURCE_DATE_EPOCH: ${{ needs.resolve.outputs.epoch }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - if: inputs.mode != 'rehearse'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B release/gates.py check-tag
+      - run: release/native-build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.run_id }}-${{ needs.resolve.outputs.sha }}-${{ matrix.arch }}
+          path: dist/
+          retention-days: ${{ inputs.mode == 'rehearse' && 7 || 30 }}
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble
+    needs: [resolve, build]
+    if: >-
+      !cancelled() && github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&
+      needs.resolve.result == 'success' && needs.build.result == 'success'
+    environment: ${{ inputs.mode == 'rehearse' && 'rehearsal' || 'release-sign' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      SOURCE_DATE_EPOCH: ${{ needs.resolve.outputs.epoch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B release/stage.py assemble
+      - if: inputs.mode != 'rehearse'
+        env:
+          SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_PRIVATE_KEY" > "$key"
+          unset SIGNING_PRIVATE_KEY
+          SIGNING_KEY_FILE="$key" release/sign.sh "${TAG#v}" dist
+      - if: inputs.mode != 'rehearse'
+        run: release/verify-assets.sh "${TAG#v}" dist release/public.pem
+      - if: inputs.mode != 'rehearse'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.run_id }}-${{ needs.resolve.outputs.sha }}-signed
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+
+  upload:
+    name: Upload
+    needs: [resolve, assemble]
+    if: >-
+      !cancelled() && github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&
+      needs.assemble.result == 'success' && inputs.mode != 'rehearse' && vars.RELEASE_MODE == 'publish'
+    environment: release-publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      SHA: ${{ needs.resolve.outputs.sha }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B release/stage.py signed
+          python3 -B release/publish.py upload
+
+  confirm:
+    name: Verify already published release
+    needs: resolve
+    if: needs.resolve.outputs.public == 'yes' && inputs.mode != 'rehearse'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: python3 -B release/publish.py confirm
