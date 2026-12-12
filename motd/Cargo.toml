@@ -22,7 +22,7 @@ rustix = { version = "1", features = ["event", "fs", "system", "termios", "proce
 semver = "1"
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10"
+sha2 = "0.11"
 tempfile.workspace = true
 tokio.workspace = true
 zbus.workspace = true
