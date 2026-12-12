@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 
 from assets import EXECUTABLES, TARGETS, digest, exact, inspect_lane, inventory, names, require
@@ -29,6 +30,9 @@ def build(arch):
         return subprocess.check_output(cmd, text=True).strip()
 
     require(text("uname", "-m") == TARGETS[arch].split("-")[0], "native runner required")
+    tools = tomllib.loads(Path("mise.toml").read_text())["tools"]
+    require(text("rustc", "-V").split()[1] == tools["rust"], "builder Rust version differs from mise.toml")
+    require(text("zig", "version") == tools["zig"], "builder Zig version differs from mise.toml")
     require(text("git", "rev-parse", "HEAD") == os.environ["SHA"], "wrong checkout")
     epoch = text("git", "show", "-s", "--format=%ct", "HEAD")
     require(os.environ.setdefault("SOURCE_DATE_EPOCH", epoch) == epoch, "incorrect source epoch")
