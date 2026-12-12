@@ -38,4 +38,4 @@ Each executable is in `target/<triple>/release/motd`. Run `mise run format-check
 - [Verification matrix](specs/linux-parity/VERIFICATION.md) - real-command evidence required for parity on both architectures.
 - [GitHub Actions rollout](specs/linux-parity/ROLLOUT.md) - staged CI activation, signed releases, APT publishing and recovery.
 
-GitHub Actions activation is deferred until implementation and local verification are complete.
+GitHub Actions and APT publication are deferred until after [agent consolidation](docs/plans/2026-12-12-agent-consolidation.md), verification of the combined build and separate activation approval.

@@ -2,6 +2,8 @@
 
 The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The files under `release/workflows/` and `release/dependabot.yml.in` are inert. Record the workflow inventory and repository Actions switch separately. Finish [V01-V14](../specs/linux-parity/VERIFICATION.md) on the integrated candidate, including both native architectures, before requesting activation.
 
+**Pre-consolidation hold:** The ten-asset procedure below applies to the standalone CLI candidate. Keep Actions and APT publication inactive until [agent consolidation](plans/2026-12-12-agent-consolidation.md) and combined verification are complete. Update this procedure for the approved combined inventory before requesting CI activation.
+
 ## Local rehearsal
 
 Use an isolated checkout and private temporary storage. Requirements: Bash, Python 3.11+, OpenSSL 3, GNU coreutils, binutils, dpkg-dev, GnuPG and the pinned mise build tools. Supply a disposable Ed25519 PEM key file (0600) and its public PEM. Stage the public PEM at `release/public.pem` before building. Keep all private material outside the checkout and artifact directories.
