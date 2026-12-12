@@ -20,6 +20,12 @@ Two detached checkouts built the 1.0.0 payloads in opposite architecture orders 
 
 GitHub preflight found zero workflows and releases. Actions was enabled with read-only defaults, all actions allowed and no repository variables or environments. All nine action tags resolved to their pinned commits. The native staging command ran on the arm64 host with a CI-only public key; the approved image and hosted runners remain unverified.
 
+## Native amd64 package rehearsal, 2026-12-12
+
+Rootless Debian 13 and Ubuntu 24.04 containers with runtime prerequisites installed authenticated the signed local `bc640a1` repository. All seven selections on each distribution installed exactly the requested components. Fresh installs left collectors inactive. Both distributions switched Go CLI 3.3.0-1 to Rust and back with matching original executable and config hashes. Using the separate two-version rehearsal repository, each component upgraded to 1.0.1-1 and downgraded to 1.0.0-1 independently. All three executable hashes matched after each downgrade. Removal in sequence left the other components intact. Alpine 3.24 ran the standalone CLI, agent version and drive usage commands.
+
+In a Debian systemd container, only agent upgrades and downgrades restarted the active agent. The socket was reachable on the next one-second retry. The enabled service survived a container restart; a disabled service stayed inactive through both package changes. A failed cutover with missing configuration was recovered by restoring the saved standalone Go agent, unit, configuration and tmpfiles rule. All four hashes matched and the reader saw the original stopped workload. No physical devices were used.
+
 ## Evidence by gate
 
 The rows below cover every original product ID and verification gate. “Prior” means the full row still needs a combined rerun. “Partial” means the named commands or cases ran on the combined source but do not close the entire gate. The matrices define the remaining cases; a successful build never substitutes for a native observation.
@@ -33,23 +39,23 @@ The rows below cover every original product ID and verification gate. “Prior�
 | V03 | P08-P09 | Partial: Go and Rust `check-config -json` accepted the live socket. Repeat all issue cases. |
 | V04 | P10-P13 | Partial: arm64 create/edit/skip/delete, masking, mode 0600, Go reread, malformed and unwritable inputs, EOF and concurrent edit refusal. Repeat interrupted and file-only settings cases on both architectures. |
 | V05 | P14-P19 | Partial: normalized system reports compared with both Go clients; real vnStat counters through the socket. Need duplicate logins, physical thermal zone and full terminal matrix. |
-| V06 | P18-P19 | Partial: arm64 absent, regular, alternate, nonregular, inaccessible and removed markers with and without configuration matched upstream Go. Repeat on amd64. |
+| V06 | P18-P19 | Passed on arm64 and amd64: absent, regular, alternate, nonregular, inaccessible and removed markers with and without `-no-config` matched upstream Go in terminal and JSON. |
 | V07 | P09, P20-P21 | Partial: one mixed five-state inventory, empty, absent and stopped workloads. Repeat pressure, invalid input and exact time boundaries. |
 | V08 | P22-P23 | Partial: Go and Rust snapshots agreed, fresh, stale and malformed cases exercised. Repeat filesystem and clock boundaries. |
 | V09 | P04-P05, P24-P27 | Partial: read-only live comparison. Need Jellyfin, active and transcoding sessions, multiple instances, proxy prefixes and remaining states. |
 | V10 | P24-P27 | Prior: repeat bounded media workloads and deadlines. |
 | V11 | P28-P31 | Partial: Alpine standalone, Debian mode and independent package selection. Repeat full installer and notice matrix. |
-| V12 | P28-P30, P33 | Partial: live CLI migration on both architectures, disposable arm64 rollback and signed reinstall. Need disposable amd64 rollback and full helper matrix. |
+| V12 | P28-P30, P33 | Partial: live CLI migration and disposable Debian/Ubuntu rollback on both architectures, signed arm64 reinstall. Need full helper and collision matrix. |
 | V13 | P31-P33 | Partial: repeat full interruption, concurrency and recovery matrix on both architectures. |
-| V14 | P28-P33 | Local release rehearsal only. Need approved inputs, native amd64 build and disposable package matrix. |
+| V14 | P28-P33 | Local signed release and disposable package selection verified on both architectures. Need approved inputs and native amd64 build. |
 
 ### [Producers](../specs/agent/linux-parity/VERIFICATION.md)
 
 | Gate | Requirements | Evidence and remaining work |
 | --- | --- | --- |
-| V01 | P01-P02 | Partial: both targets built, native agent versions, arm64 command errors, help and drive usage matched Go. Repeat full amd64 matrix. |
-| V02 | P03-P04 | Partial: arm64 default, custom, unknown, relative, conflicting user, malformed and missing-tool checks matched Go with unchanged inputs. Repeat on amd64. |
-| V03 | P05-P06 | Partial: explicit installation in an isolated system manager, owner bus, linger, effective package path and group. Need full reboot and failure observations. |
+| V01 | P01-P02 | Partial: command errors, help and drive usage matched Go on both targets. Both agent versions ran natively. Need native amd64 build. |
+| V02 | P03-P04 | Default, custom, unknown, relative, conflicting user, malformed and missing-tool checks matched Go on both architectures with unchanged inputs. |
+| V03 | P05-P06 | Partial: isolated systemd install, user bus, linger, effective package path, group and container restart. Need logout, host reboot and missing prerequisite cases. |
 | V04 | P07-P08 | Partial: owner and reader succeeded, outsider denied. Socket 0660, marker 0600, second start refused and SIGTERM cleaned up. Repeat replacement and stale socket cases. |
 | V05 | P09 | Partial: empty, standalone and stopped units. Need managed pods, ignores and duplicate discovery. |
 | V06 | P10-P11 | Partial: healthy, unchecked, starting, unhealthy and stopped. Need live managed pods, helper transitions and failures. |
@@ -58,9 +64,9 @@ The rows below cover every original product ID and verification gate. “Prior�
 | V09 | P18-P20 | Blocked: no authorized physical device evidence. No real disks exposed to the rehearsal. |
 | V10 | P15, P20-P21 | Partial: root one-shot, 0644 snapshot and explicit timer. Need missed-day, overlap and interrupted publication observations. |
 | V11 | P13-P14, P21-P22 | Partial: Go and Rust clients consumed both producers, including mixed state and absent data. Repeat boundaries and all combinations on both targets. |
-| V12 | P23-P24 | Partial: live amd64 standalone agent to package switch, isolated package operations and repeated uninstall. Need independent drive migration, failure recovery and full standalone restoration. |
+| V12 | P23-P24 | Partial: live amd64 status switch, isolated failed cutover and exact standalone agent restoration, package operations and repeated arm64 uninstall. Need drive-only and combined recovery. |
 | V13 | P01, P23 | Local rehearsal only; repeat with approved build inputs. |
-| V14 | P01, P23-P24 | Blocked by native host and hardware evidence. |
+| V14 | P01, P23-P24 | All seven package combinations and independent version changes observed on both native architectures and distributions. Full producer recovery and hardware evidence remain open. |
 
 ## Promotion
 
