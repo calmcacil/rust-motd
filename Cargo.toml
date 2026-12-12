@@ -1,5 +1,5 @@
 [workspace]
-members = ["motd", "status-agent", "drive-health"]
+members = ["motd", "status-agent", "drive-health", "protocol"]
 resolver = "3"
 
 [workspace.package]
@@ -8,6 +8,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+motd-protocol = { path = "protocol" }
 anyhow = "1"
 nix = { version = "0.31", features = ["fs", "user", "signal", "process"] }
 serde = { version = "1", features = ["derive"] }

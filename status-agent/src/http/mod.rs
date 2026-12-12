@@ -2,7 +2,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde::Serialize;
+use motd_protocol::status::{
+    BANDWIDTH_HEADER, MAX_BYTES as RESPONSE_LIMIT, PATH, Snapshot, TrafficHistory, VERSION,
+};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
@@ -16,7 +18,6 @@ use crate::{
 
 const MAX_CLIENTS: usize = 32;
 const REQUEST_LIMIT: usize = 8192;
-const RESPONSE_LIMIT: usize = 1024 * 1024;
 
 pub(crate) async fn run(
     listener: UnixListener,
@@ -136,7 +137,7 @@ fn validate(bytes: &[u8]) -> Result<bool, Failure> {
         return Err(Failure::Method);
     }
     let path = request.path.ok_or(Failure::BadRequest)?;
-    if path.split('?').next() != Some("/v1/status") {
+    if path.split('?').next() != Some(PATH) {
         return Err(Failure::NotFound);
     }
     if path.contains('?') || request.version != Some(1) {
@@ -162,7 +163,7 @@ fn validate(bytes: &[u8]) -> Result<bool, Failure> {
                 return Err(Failure::BadRequest);
             }
             length = true;
-        } else if header.name.eq_ignore_ascii_case("X-Motd-Bandwidth") {
+        } else if header.name.eq_ignore_ascii_case(BANDWIDTH_HEADER) {
             bandwidth = header.value == b"1";
         } else if header.name.eq_ignore_ascii_case("Transfer-Encoding") {
             return Err(Failure::BadRequest);
@@ -174,18 +175,9 @@ fn validate(bytes: &[u8]) -> Result<bool, Failure> {
     Ok(bandwidth)
 }
 
-#[derive(Serialize)]
-struct Snapshot {
-    protocol_version: u8,
-    observed_at: String,
-    workloads: Vec<Workload>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    bandwidth: Option<bandwidth::History>,
-}
-
 fn snapshot(
     mut workloads: Vec<Workload>,
-    bandwidth: Option<bandwidth::History>,
+    bandwidth: Option<TrafficHistory>,
 ) -> Result<Vec<u8>, Failure> {
     let observed_at = OffsetDateTime::now_utc()
         .format(&Rfc3339)
@@ -197,7 +189,7 @@ fn snapshot(
         return Err(Failure::Collection(CollectError::Internal));
     }
     let mut snapshot = Snapshot {
-        protocol_version: 1,
+        protocol_version: VERSION,
         observed_at,
         workloads,
         bandwidth,

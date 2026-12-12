@@ -33,9 +33,8 @@ pub struct ContainerSummary {
 }
 #[derive(Serialize)]
 pub struct Workload {
-    pub name: String,
-    pub state: String,
-    pub health: String,
+    #[serde(flatten)]
+    pub wire: motd_protocol::status::Workload,
     pub online: bool,
 }
 

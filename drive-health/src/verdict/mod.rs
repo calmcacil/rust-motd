@@ -4,52 +4,7 @@ use serde_json::Value;
 use crate::inventory::{Device, Drive, Kind, Namespace};
 use Verdict::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    Passed,
-    OverallFailed,
-    NvmeCritical,
-    AtaPrefailNow,
-    NvmeAdvisory,
-    Missing,
-    IdentityMismatch,
-    AccessDenied,
-    Sleeping,
-    Unsupported,
-    Timeout,
-    InvalidResponse,
-    ProbeError,
-}
-
-impl Verdict {
-    pub fn state(&self) -> &'static str {
-        match self {
-            Passed => "healthy",
-            OverallFailed | NvmeCritical => "failed",
-            AtaPrefailNow | NvmeAdvisory => "warning",
-            Missing | IdentityMismatch | AccessDenied | Sleeping | Unsupported | Timeout
-            | InvalidResponse | ProbeError => "unknown",
-        }
-    }
-
-    pub fn reason(&self) -> &'static str {
-        match self {
-            Passed => "passed",
-            OverallFailed => "overall_failed",
-            NvmeCritical => "nvme_critical",
-            AtaPrefailNow => "ata_prefail_now",
-            NvmeAdvisory => "nvme_advisory",
-            Missing => "missing",
-            IdentityMismatch => "identity_mismatch",
-            AccessDenied => "access_denied",
-            Sleeping => "sleeping",
-            Unsupported => "unsupported",
-            Timeout => "timeout",
-            InvalidResponse => "invalid_response",
-            ProbeError => "probe_error",
-        }
-    }
-}
+pub use motd_protocol::drives::Verdict;
 
 #[derive(Deserialize)]
 struct Report {

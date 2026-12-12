@@ -3,14 +3,14 @@ mod wire;
 
 use crate::domain::{DriveReport, DriveRow};
 use jiff::{SignedDuration, Timestamp};
-use wire::{Object, Snapshot};
+use motd_protocol::drives::{Object, Snapshot, VERSION};
 
 pub fn read_snapshot() -> Result<DriveReport, String> {
     let now = Timestamp::now();
     let data = source::read()?;
     let Object(snapshot): Object<Snapshot> =
         serde_json::from_str(&data).map_err(|_| "snapshot JSON is malformed or unsupported")?;
-    if snapshot.schema_version != 1 || snapshot.drives.is_empty() {
+    if snapshot.schema_version != VERSION || snapshot.drives.is_empty() {
         return Err("snapshot schema is invalid".into());
     }
 

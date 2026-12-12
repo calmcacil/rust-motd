@@ -1,5 +1,7 @@
 use crate::domain::{ContainerSummary, Workload};
 use jiff::{SignedDuration, Timestamp};
+use motd_protocol::status::{self, Health, State};
+use serde::Deserialize;
 use serde_json::Value;
 
 pub(super) fn is_json(header: &str) -> bool {
@@ -74,7 +76,7 @@ pub(super) fn decode(
 ) -> Result<super::Observation, &'static str> {
     let mut document: Value =
         serde_json::from_slice(body).map_err(|_| "invalid container status JSON")?;
-    if document["protocol_version"].as_u64() != Some(1) {
+    if document["protocol_version"].as_u64() != Some(u64::from(status::VERSION)) {
         return Err("unsupported container status protocol version");
     }
     let observed = document["observed_at"]
@@ -92,10 +94,10 @@ pub(super) fn decode(
         .as_array()
         .ok_or("invalid container status workloads")?;
     let mut workloads = items.iter().map(workload).collect::<Result<Vec<_>, _>>()?;
-    workloads.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    workloads.sort_unstable_by(|a, b| a.wire.name.cmp(&b.wire.name));
     if workloads
         .windows(2)
-        .any(|pair| pair[0].name == pair[1].name)
+        .any(|pair| pair[0].wire.name == pair[1].wire.name)
     {
         return Err("duplicate workload name");
     }
@@ -109,7 +111,7 @@ pub(super) fn decode(
         format!("{online} of {total} online")
     };
     let summary = ContainerSummary {
-        protocol_version: 1,
+        protocol_version: status::VERSION,
         observed_at: observed.to_string(),
         online,
         total,
@@ -125,24 +127,16 @@ pub(super) fn decode(
 }
 
 fn workload(item: &Value) -> Result<Workload, &'static str> {
-    let name = item["name"]
+    item["name"]
         .as_str()
         .filter(|s| !s.trim().is_empty())
         .ok_or("container status contains an empty workload name")?;
-    let state = item["state"].as_str().unwrap_or_default();
-    let health = item["health"].as_str().unwrap_or_default();
-    if !matches!(state, "running" | "stopped" | "failed" | "unknown")
-        || !matches!(
-            health,
-            "healthy" | "unhealthy" | "starting" | "none" | "unknown"
-        )
-    {
+    if !item["state"].is_string() || !item["health"].is_string() {
         return Err("container status contains an invalid state or health");
     }
-    Ok(Workload {
-        name: name.into(),
-        state: state.into(),
-        health: health.into(),
-        online: state == "running" && matches!(health, "healthy" | "none"),
-    })
+    let wire: status::Workload = status::Workload::deserialize(item)
+        .map_err(|_| "container status contains an invalid state or health")?;
+    let online =
+        wire.state == State::Running && matches!(wire.health, Health::Healthy | Health::None);
+    Ok(Workload { wire, online })
 }

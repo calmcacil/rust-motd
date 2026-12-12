@@ -4,7 +4,7 @@ use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 
 const DIRECTORY: &str = "/var/lib/motd-drive-health";
-const MAX_BYTES: u64 = 65536;
+use motd_protocol::drives::MAX_BYTES;
 
 fn trusted_metadata(file: &File, name: &str) -> Result<Metadata, String> {
     let meta = file.metadata().map_err(|e| format!("stat {name}: {e}"))?;

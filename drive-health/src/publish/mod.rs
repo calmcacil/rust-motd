@@ -5,27 +5,13 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result, ensure};
+use motd_protocol::drives::{MAX_BYTES, Object, Row as Drive, Snapshot, VERSION};
 use nix::fcntl::OFlag;
-use serde::Serialize;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::Row;
 
 const STATE_DIR: &str = "/var/lib/motd-drive-health";
-
-#[derive(Serialize)]
-struct Snapshot {
-    schema_version: u8,
-    observed_at: String,
-    drives: Vec<Drive>,
-}
-
-#[derive(Serialize)]
-struct Drive {
-    label: String,
-    state: &'static str,
-    reason: &'static str,
-}
 
 fn encode(mut rows: Vec<Row>) -> Result<Vec<u8>> {
     ensure!(
@@ -50,14 +36,16 @@ fn encode(mut rows: Vec<Row>) -> Result<Vec<u8>> {
     // Verdict encodes only valid state/reason pairs.
     let drives = rows
         .into_iter()
-        .map(|row| Drive {
-            label: row.label,
-            state: row.verdict.state(),
-            reason: row.verdict.reason(),
+        .map(|row| {
+            Object(Drive {
+                label: row.label,
+                state: row.verdict.state().into(),
+                reason: row.verdict,
+            })
         })
         .collect();
     let snapshot = Snapshot {
-        schema_version: 1,
+        schema_version: VERSION,
         observed_at: OffsetDateTime::now_utc()
             .replace_nanosecond(0)?
             .format(&Rfc3339)?,
@@ -65,7 +53,10 @@ fn encode(mut rows: Vec<Row>) -> Result<Vec<u8>> {
     };
     let mut data = serde_json::to_vec_pretty(&snapshot).context("encode snapshot")?;
     data.push(b'\n');
-    ensure!(data.len() <= 65536, "snapshot exceeds 65536 bytes");
+    ensure!(
+        data.len() as u64 <= MAX_BYTES,
+        "snapshot exceeds 65536 bytes"
+    );
     Ok(data)
 }
 

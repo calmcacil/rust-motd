@@ -11,7 +11,8 @@ use std::os::unix::fs::FileTypeExt;
 use std::path::Path;
 use std::time::Duration;
 
-const BODY_LIMIT: u64 = 1024 * 1024;
+use motd_protocol::status;
+const BODY_LIMIT: u64 = status::MAX_BYTES as u64;
 
 pub struct Observation {
     pub summary: ContainerSummary,
@@ -50,9 +51,9 @@ impl<'a> Agent<'a> {
             .tls_built_in_root_certs(false)
             .build()
             .map_err(|_| "cannot initialize container status client")?;
-        let mut request = client.get("http://motd-status-agent/v1/status");
+        let mut request = client.get(format!("http://motd-status-agent{}", status::PATH));
         if bandwidth {
-            request = request.header("X-Motd-Bandwidth", "1");
+            request = request.header(status::BANDWIDTH_HEADER, "1");
         }
         let response = request
             .header(header::ACCEPT, "application/json")
