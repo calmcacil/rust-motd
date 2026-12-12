@@ -1,40 +1,29 @@
 mod command;
 mod inventory;
+mod lookup;
 
 use std::path::Path;
 
-use tokio::{
-    process::Command,
-    task::JoinSet,
-    time::{Instant, timeout_at},
-};
+use tokio::time::{Instant, timeout_at};
 
 use crate::protocol::{CollectError, Health, State, Workload};
 use inventory::{Definition, Member};
+use lookup::Probe;
 
 const WORKERS: usize = 8;
-const FORMAT: &str =
-    "{{.State.Status}}\t{{.State.ExitCode}}\t{{if .State.Health}}{{.State.Health.Status}}{{end}}";
 
 pub async fn collect(home: &Path, deadline: Instant) -> Result<Vec<Workload>, CollectError> {
     let result = timeout_at(deadline, async {
-        let definitions = inventory::read(home).await?;
+        let mut definitions = inventory::read(home).await?;
         let podman = tokio::task::spawn_blocking(|| crate::config::executable("podman"))
             .await
             .map_err(|_| CollectError::Internal)?
             .ok_or(CollectError::RuntimeUnavailable)?;
-        let mut jobs = JoinSet::new();
+        // Group similarly sized pods so their serial member rounds overlap.
+        definitions.sort_unstable_by_key(|def| def.members.len());
         let mut rows = Vec::with_capacity(definitions.len());
-        let mut pending = definitions.into_iter();
-        loop {
-            for definition in pending.by_ref().take(WORKERS - jobs.len()) {
-                let podman = podman.clone();
-                jobs.spawn(async move { inspect(definition, &podman, deadline).await });
-            }
-            let Some(row) = jobs.join_next().await else {
-                break;
-            };
-            rows.push(row.map_err(|_| CollectError::Internal)?);
+        for group in definitions.chunks(WORKERS) {
+            rows.extend(inspect(group, &podman, deadline).await?);
         }
         Ok(rows)
     })
@@ -45,28 +34,54 @@ pub async fn collect(home: &Path, deadline: Instant) -> Result<Vec<Workload>, Co
     result.map_err(|_| CollectError::Timeout)?
 }
 
-async fn inspect(def: Definition, podman: &Path, deadline: Instant) -> Workload {
-    let mut row = Workload {
-        name: def.name,
-        state: State::Running,
-        health: Health::None,
-    };
-    let Some(show) = command::run(
-        Command::new("systemctl").args([
-            "--user",
-            "show",
-            "--property=ActiveState,SubState,Result",
-            "--no-pager",
-            "--",
-            &def.unit,
-        ]),
-        deadline,
-    )
-    .await
-    else {
-        row.state = State::Unknown;
-        return row;
-    };
+async fn inspect(
+    group: &[Definition],
+    podman: &Path,
+    deadline: Instant,
+) -> Result<Vec<Workload>, CollectError> {
+    let units = Probe::Unit
+        .lookup(group.iter().map(|def| def.unit.as_str()), deadline)
+        .await?;
+    let mut rows = Vec::with_capacity(group.len());
+    let mut active = Vec::new();
+    for def in group {
+        let mut row = Workload {
+            name: def.name.clone(),
+            state: State::Running,
+            health: Health::None,
+        };
+        match units.get(&def.unit).map(|show| unit_state(show)) {
+            None => row.state = State::Unknown,
+            Some((state @ (State::Failed | State::Stopped), success)) => {
+                for member in &def.members {
+                    if !(success && member.oneshot) {
+                        fold(&mut row, member, state, Health::Unknown);
+                    }
+                }
+            }
+            Some(_) => active.push((rows.len(), def.members.as_slice())),
+        }
+        rows.push(row);
+    }
+
+    // Inspect one member per pod per round, never two siblings concurrently.
+    while !active.is_empty() {
+        let names = active.iter().map(|(_, members)| members[0].name.as_str());
+        let statuses = Probe::Container(podman).lookup(names, deadline).await?;
+        active.retain_mut(|(index, members)| {
+            let member = &members[0];
+            let output = statuses.get(&member.name).map_or("", String::as_str);
+            if let Some((state, health)) = status(member, output) {
+                fold(&mut rows[*index], member, state, health);
+            }
+            *members = &members[1..];
+            !members.is_empty()
+        });
+    }
+    Ok(rows)
+}
+
+fn unit_state(show: &str) -> (State, bool) {
     let mut active = "";
     let mut result = "";
     for line in show.lines() {
@@ -82,40 +97,16 @@ async fn inspect(def: Definition, podman: &Path, deadline: Instant) -> Workload 
         ("active", _) => State::Running,
         _ => State::Unknown,
     };
-    for member in def.members {
-        if unit == State::Stopped && result == "success" && member.oneshot {
-            continue;
-        }
-        let (state, health) = match unit {
-            State::Stopped | State::Failed => (unit, Health::Unknown),
-            _ => {
-                let output = command::run(
-                    Command::new(podman).args([
-                        "inspect",
-                        "--type",
-                        "container",
-                        "--format",
-                        FORMAT,
-                        "--",
-                        &member.name,
-                    ]),
-                    deadline,
-                )
-                .await;
-                let Some(status) = status(&member, output.as_deref().unwrap_or_default()) else {
-                    continue;
-                };
-                status
-            }
-        };
-        if state_rank(state) > state_rank(row.state) {
-            row.state = state;
-        }
-        if member.checked && health_rank(health) > health_rank(row.health) {
-            row.health = health;
-        }
+    (unit, unit == State::Stopped && result == "success")
+}
+
+fn fold(row: &mut Workload, member: &Member, state: State, health: Health) {
+    if state_rank(state) > state_rank(row.state) {
+        row.state = state;
     }
-    row
+    if member.checked && health_rank(health) > health_rank(row.health) {
+        row.health = health;
+    }
 }
 
 // A successful one-shot contributes neither state nor health.
