@@ -20,7 +20,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-FIGlet font data in assets/figlet (BSD-3-Clause)
+The MIT grant covers the CLI. The imported producers, their units and the
+shared producer protocol are separately reserved by Calmcacil (2026).
+See docs/agent/COPYRIGHT in the source distribution.
+
+FIGlet font data in motd/assets/figlet (BSD-3-Clause)
 
 Copyright 2011 Claudio Matsuoka
 Copyright 2002 Christiaan Keet

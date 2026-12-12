@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from assets import TARGETS, VERSION, digest, packages, package, require, version_tuple
+from assets import TARGETS, VERSION, digest, exact, packages, package, require, version_tuple
 
 
 def stage(source, root):
@@ -27,6 +27,7 @@ def stage(source, root):
         shutil.copyfile(path, dest)
         dest.chmod(0o644)
     require(versions, "no packages")
+    exact(source, {name for v in versions for arch in TARGETS for name in packages(v, arch)})
     suite = root / "dists/stable"
     for arch in TARGETS:
         index = suite / f"main/binary-{arch}/Packages"
@@ -35,6 +36,7 @@ def stage(source, root):
                                            "pool", "/dev/null"], cwd=root)
         expected = {str(pool / name): (component, f"{v}-1", arch) for v in versions
                     for name, component in packages(v, arch).items()}
+        require(records.strip(), f"empty {arch} package index")
         for record in records.decode().strip().split("\n\n"):
             fields = dict(line.split(": ", 1) for line in record.splitlines() if ": " in line)
             path = fields["Filename"]
