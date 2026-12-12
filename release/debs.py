@@ -21,15 +21,13 @@ def unit(name):
 
 def contents(component, version, arch):
     doc = f"usr/share/doc/{component}"
-    files = {}
+    files = {f"{doc}/copyright": (ROOT / "LICENSE").read_bytes()}
     hooks = {}
     if component == CLI:
         fields = f"Conflicts: go-motd\nSuggests: {AGENT}, {DRIVES}"
         description = "Linux login report with system and service status"
-        files[f"{doc}/copyright"] = (ROOT / "LICENSE").read_bytes()
         files[f"{doc}/config.json.sample"] = (ROOT / "config.json.sample").read_bytes()
     else:
-        files[f"{doc}/copyright"] = (ROOT / "docs/agent/COPYRIGHT").read_bytes()
         files[f"{doc}/INSTALL.md"] = (ROOT / "docs/agent/INSTALL.md").read_bytes()
         scripts = ROOT / "packaging/deb"
         check = (scripts / "ownership.sh").read_bytes()

@@ -1,7 +1,7 @@
-Copyright (c) 2026 Calmcacil. All rights reserved.
+Copyright (c) 2026 Calmcacil
 
 The status agent, drive collector and shared producer protocol originate
 from calmcacil/rust-motd-agent. The standalone service and timer originate
 from Calmcacil's thewildhive/motd-status-agent v0.4.1 contributions.
-The packaged service changes only the executable path. The CLI's MIT
-license does not extend to the imported producer code or units.
+The packaged service changes only the executable path. All are distributed
+under the MIT license in the repository's top-level LICENSE file.

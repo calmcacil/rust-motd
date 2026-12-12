@@ -6,7 +6,7 @@ The [CLI suite](linux-parity/PRODUCT.md) and [producer suite](agent/linux-parity
 
 The reviewed starting points were CLI `2b2a336` and agent `8f3bf2d`. The last separate CLI revision is `5ba13e79b60d5188ef7f78a25b99a56d4aedc49a` (plan, activation hold and native header, logins and traffic). Import agent `b80f0d6a685427e9d931ae407ac5821a157bbb61` (user bus and opt-in traffic) as a second parent without squashing. Either exact revision can be checked out separately for source recovery. Neither project has a prior release tag. The imported history has no workflow files; review of historical paths and credential patterns found no private material.
 
-The CLI retains its MIT and FIGlet notices. The agent history is by Calmcacil; the two units match the Calmcacil-authored units from `thewildhive/motd-status-agent` v0.4.1. Neither producer repository supplied an open-source license. Preserve the owner's rights under [the producer notice](../docs/agent/COPYRIGHT); the CLI grant does not relicense those files. No Go executables, sources or signing keys are shipped. Review any wider license grant with the owner before distribution.
+Calmcacil licensed the consolidated CLI, producers, shared protocol and systemd units under [MIT](../LICENSE). The [producer notice](../docs/agent/COPYRIGHT) records the origins of the Rust code and the Calmcacil-authored units from `thewildhive/motd-status-agent` v0.4.1. Preserve the separate BSD-3-Clause notice for the CLI's FIGlet fonts. Include the full license file in every Debian package and in release notes for standalone downloads. No Go executables, sources or signing keys are shipped.
 
 ## Delivery
 

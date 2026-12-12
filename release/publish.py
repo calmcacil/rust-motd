@@ -60,12 +60,16 @@ def download(release, tag, directory, staged=None, partial=False):
     return expected
 
 
-def draft(tag, sha, staged):
-    verify(tag[1:], staged, PUBLIC)
-    sections = re.split(r"(?m)^## ", read(sha, "CHANGELOG.md"))
+def release_notes(tag, changelog, license_text):
+    sections = re.split(r"(?m)^## ", changelog)
     require(len(sections) > 1 and re.match(r"\[?v?" + re.escape(tag[1:]) + r"(?:\]|\s|$)", sections[1]),
             "changelog missing version heading")
-    notes = "## " + sections[1].strip()
+    return f"## {sections[1].strip()}\n\n## License\n\n```text\n{license_text.strip()}\n```"
+
+
+def draft(tag, sha, staged):
+    verify(tag[1:], staged, PUBLIC)
+    notes = release_notes(tag, read(sha, "CHANGELOG.md"), read(sha, "LICENSE"))
     matches = [r for r in pages("releases") if r["tag_name"] == tag]
     if not matches:
         matches = [api("releases", "POST", dict(tag_name=tag, target_commitish=sha, name=tag,

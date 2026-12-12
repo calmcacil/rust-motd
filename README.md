@@ -12,7 +12,9 @@
 | `rust-motd-agent` | `motd-status-agent` | Rootless Podman workload status over a local socket. |
 | `rust-motd-drive-health` | `motd-drive-health` | Daily SMART/NVMe snapshots via an opt-in systemd timer. |
 
-Choose each independently. Both producers work with Go clients; `motd` also reads Go producers. See [agent setup](docs/agent/INSTALL.md) before activating a service. The [CLI license](LICENSE) and [producer notice](docs/agent/COPYRIGHT) have different scopes.
+Choose each independently. Both producers work with Go clients; `motd` also reads Go producers. See [agent setup](docs/agent/INSTALL.md) before activating a service.
+
+The CLI, status agent, drive-health collector, shared protocol and systemd units are [MIT licensed](LICENSE). The bundled FIGlet fonts retain their BSD-3-Clause terms.
 
 ## Run locally
 

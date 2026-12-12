@@ -30,6 +30,10 @@ In a Debian systemd container, only agent upgrades and downgrades restarted the 
 
 One authorized native amd64 run of the verified `bc640a1` Rust collector read the existing ATA and NVMe inventory with smartctl 7.4. A transient systemd unit mapped the output directory to private storage, verified by device and inode before collection. All configured drives passed identity and health checks. The root-owned 0644 v1 snapshot matched the last scheduled Go v0.4.1 snapshot except for `observed_at`. The live snapshot, inventory, collector and timer were unchanged. No sleeping or unhealthy drives were observed.
 
+## Redistribution, 2026-12-12
+
+The owner approved MIT for the consolidated project, including the producer code and systemd units. The FIGlet BSD-3-Clause notice is unchanged. All four workspace packages report MIT. Repackaging the `bc640a1` binaries for both architectures produced six Debian packages with byte-identical copies of [LICENSE](../LICENSE). Locally rendered release notes included the same text for standalone downloads.
+
 ## Evidence by gate
 
 The rows below cover every original product ID and verification gate. “Prior” means the full row still needs a combined rerun. “Partial” means the named commands or cases ran on the combined source but do not close the entire gate. The matrices define the remaining cases; a successful build never substitutes for a native observation.
@@ -74,4 +78,4 @@ The rows below cover every original product ID and verification gate. “Prior�
 
 ## Promotion
 
-Before requesting validation, close both matrices and record controlled warm/cold comparisons, including 8 and 28 workloads and multi-member pods on idle native hosts. Resolve the producer redistribution grant and confirm the deliberate empty-array difference from Go v0.4.1. Follow the [release runbook](RELEASE.md) for separate build image, signing identity, App and archive approvals. Keep the old repository usable until approved migration and rollback have succeeded.
+Before requesting validation, close both matrices and record controlled warm/cold comparisons, including 8 and 28 workloads and multi-member pods on idle native hosts. Confirm the deliberate empty-array difference from Go v0.4.1. Follow the [release runbook](RELEASE.md) for separate build image, signing identity, App and archive approvals. Keep the old repository usable until approved migration and rollback have succeeded.
