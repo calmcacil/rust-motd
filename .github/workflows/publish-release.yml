@@ -116,7 +116,7 @@ jobs:
           if-no-files-found: error
 
   assemble:
-    name: Assemble
+    name: ${{ inputs.mode == 'rehearse' && 'Inspect unsigned builds' || format('Sign and publish {0}', needs.resolve.outputs.tag) }}
     needs: [resolve, build]
     if: >-
       !cancelled() && github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&

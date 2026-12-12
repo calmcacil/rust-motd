@@ -62,9 +62,19 @@ def resolve(sha, tag, mode):
     reviews = {}
     for r in pages(f"pulls/{pr['number']}/reviews"):
         if r["state"] != "COMMENTED":
-            reviews[r["user"]["id"]] = (r["state"], r["commit_id"])
-    require(("APPROVED", pr["head"]["sha"]) in reviews.values() and
-            all(state != "CHANGES_REQUESTED" for state, _ in reviews.values()), "missing head approval")
+            reviews[r["user"]["login"]] = r
+    owner = REPO.split("/")[0]
+    approval = reviews.get(owner)
+    head = pr["head"]["sha"]
+    require(approval and approval["state"] == "APPROVED" and approval["commit_id"] == head and
+            (not pr["merged_at"] or approval["submitted_at"] <= pr["merged_at"]),
+            f"{owner} must approve the current head of release PR #{pr['number']} before merge")
+    require(all(r["state"] != "CHANGES_REQUESTED" for r in reviews.values()),
+            "release PR has unresolved change requests")
+    commit = api("commits/" + sha)["commit"]
+    if sha != head:
+        require(commit["tree"]["sha"] == api("commits/" + head)["commit"]["tree"]["sha"],
+                "merged release differs from the approved tree")
     version = tag[1:]
     manifest = json.loads(read(sha, "release/manifest.json"))
     if production:
@@ -83,11 +93,10 @@ def resolve(sha, tag, mode):
         require(member["name"] == name and member["version"] == {"workspace": True},
                 f"{folder} must inherit the workspace version")
     require(read(sha, "release/public.pem") == Path("release/public.pem").read_text(), "key drift")
-    require(read(sha, "CHANGELOG.md") == read(pr["head"]["sha"], "CHANGELOG.md"), "notes drift")
+    require(read(sha, "CHANGELOG.md").strip(), "missing release notes")
     if mode == "recover" or published:
         pinned_tag(tag, sha)
-    epoch = subprocess.check_output(["date", "-d", api("commits/" + sha)["commit"]["committer"]["date"],
-                                     "+%s"], text=True).strip()
+    epoch = subprocess.check_output(["date", "-d", commit["committer"]["date"], "+%s"], text=True).strip()
     output(sha=sha, tag=tag, epoch=epoch, public="yes" if published else "no")
     summary(f"Resolved {tag} at {sha} from reviewed PR #{pr['number']} ({mode}).")
 
