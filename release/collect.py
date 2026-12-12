@@ -16,10 +16,7 @@ SITE = "https://calmcacil.github.io/rust-motd"
 
 def trigger():
     event = os.environ["GITHUB_EVENT_NAME"]
-    if event == "workflow_dispatch":
-        return
-    require(os.environ["APT_MODE"] == "refresh", "scheduled refresh disabled")
-    if event == "schedule":
+    if event in ("workflow_dispatch", "schedule"):
         return
     require(event == "workflow_run", "unsupported trigger")
     source = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["workflow_run"]
@@ -85,15 +82,14 @@ def collect():
                 require(actual == entries[name] and actual not in packages.values(), "wrong or duplicate package")
                 package(dest / name, version, arch)
                 packages[name] = actual
-    if os.environ["APT_MODE"] != "initial":
-        with tempfile.TemporaryDirectory() as temp:
-            retained(Path(temp), packages)
+    with tempfile.TemporaryDirectory() as temp:
+        retained(Path(temp), packages)
     summary(f"Authenticated {len(packages)} packages across {len(releases)} releases.")
 
 
 if __name__ == "__main__":
     guard()
-    require(os.environ["APT_MODE"] in ("initial", "refresh"), "APT deployment disabled")
+    require(os.environ["APT_MODE"] == "refresh", "APT refresh disabled")
     trigger()
     collect()
     output(ready="yes")
