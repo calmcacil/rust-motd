@@ -11,21 +11,21 @@ run = "cargo audit"
 
 [tasks.build]
 run = """
-cargo build --locked --bin motd
-install -Dm755 target/debug/motd bin/motd
+cargo build --locked --workspace
+install -Dm755 -t bin target/debug/motd target/debug/motd-status-agent target/debug/motd-drive-health
 """
 
 [tasks.format-check]
 run = "cargo fmt --check"
 
 [tasks.lint]
-run = "cargo clippy --locked --all-features -- -D warnings"
+run = "cargo clippy --locked --workspace --all-features -- -D warnings"
 
 [tasks.build-linux-amd64]
-run = "cargo build --locked --release --bin motd --target x86_64-unknown-linux-musl"
+run = "cargo build --locked --release --workspace --target x86_64-unknown-linux-musl"
 
 [tasks.build-linux-arm64]
-run = "cargo build --locked --release --bin motd --target aarch64-unknown-linux-musl"
+run = "cargo build --locked --release --workspace --target aarch64-unknown-linux-musl"
 
 [tasks.package-deb]
 run = "packaging/package-deb.sh"

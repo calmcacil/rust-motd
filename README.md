@@ -22,7 +22,7 @@ Use `-services plex,jellyfin,sonarr,radarr,seerr` to select media families. Use 
 
 ## Terminal settings
 
-The hostname banner uses embedded [FIGlet fonts](assets/figlet/README.md). These are the defaults:
+The hostname banner uses embedded [FIGlet fonts](motd/assets/figlet/README.md). These are the defaults:
 
 ```json
 {

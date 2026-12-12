@@ -1,6 +1,6 @@
 # Rust MOTD Agent 1.0 candidate
 
-Implementation `97a02a5982b57aa2160956e3a28c91d9630a1bc7`. Release blocked. Source of truth: [published v0.4.1](specs/linux-parity/BASELINE.md). Observations below are from actual commands, isolated filesystems and real MOTD clients. No host services, disks, accounts or group settings were changed.
+Implementation `97a02a5982b57aa2160956e3a28c91d9630a1bc7`. Release blocked. Source of truth: [published v0.4.1](../../specs/agent/linux-parity/BASELINE.md). Observations below are from actual commands, isolated filesystems and real MOTD clients. No host services, disks, accounts or group settings were changed.
 
 ## 1.0 native lookups
 
@@ -37,4 +37,4 @@ Observed means the listed behavior ran locally. Partial means additional observa
 
 Released Go v0.4.1 returned `workloads:null` on empty enumeration. Both clients rejected that response with `container status socket exists but did not return a valid current status`. Rust emits `[]` as specified in P13. Both `check-config` calls returned `info: Config OK.` and Rust MOTD JSON contained zero counts and `0 workloads`. This intentional candidate difference requires owner confirmation before declaring parity.
 
-Keep [rollout](specs/linux-parity/ROLLOUT.md) paused until the blocked observations are complete. Before publication, establish an independent Rust signing key and distribute its fingerprint through a trusted channel. The disposable rehearsal key is not a release key.
+Keep [rollout](../../specs/agent/linux-parity/ROLLOUT.md) paused until the blocked observations are complete. Before publication, establish an independent Rust signing key and distribute its fingerprint through a trusted channel. The disposable rehearsal key is not a release key.

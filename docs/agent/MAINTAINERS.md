@@ -1,6 +1,6 @@
 # Rust MOTD Agent releases
 
-Local preparation only. [Rollout](specs/linux-parity/ROLLOUT.md) controls approvals. Keep workflows inactive, tags absent and signing secrets out of this checkout. The [Go v0.4.1 baseline](specs/linux-parity/BASELINE.md) defines behavior, not publisher trust. This project owns its version, Ed25519 key and standalone assets independently of Go and Rust MOTD. No APT credentials or packages.
+Local preparation only. [Rollout](../../specs/agent/linux-parity/ROLLOUT.md) controls approvals. Keep workflows inactive, tags absent and signing secrets out of this checkout. The [Go v0.4.1 baseline](../../specs/agent/linux-parity/BASELINE.md) defines behavior, not publisher trust. This project owns its version, Ed25519 key and standalone assets independently of Go and Rust MOTD. No APT credentials or packages.
 
 ## Build evidence
 
@@ -27,7 +27,7 @@ sha256sum "$bin"/motd-{status-agent,drive-health}
 "$bin/motd-status-agent" version
 ```
 
-Stop on any failure. Require native `v1.0.0` and matching workspace version for this revision. The collector has no version command. Review linkage, licenses, advisories, unit semantics and every [verification gate](specs/linux-parity/VERIFICATION.md); record blocked evidence explicitly. Transfer both pairs into their original target paths in one clean assembly checkout at the same revision and compare against builder digests. Never give builders signing credentials.
+Stop on any failure. Require native `v1.0.0` and matching workspace version for this revision. The collector has no version command. Review linkage, licenses, advisories, unit semantics and every [verification gate](../../specs/agent/linux-parity/VERIFICATION.md); record blocked evidence explicitly. Transfer both pairs into their original target paths in one clean assembly checkout at the same revision and compare against builder digests. Never give builders signing credentials.
 
 ## Local V13 rehearsal
 

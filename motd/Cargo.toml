@@ -1,0 +1,29 @@
+[package]
+name = "rust-motd"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+publish.workspace = true
+
+[[bin]]
+name = "motd"
+path = "src/main.rs"
+
+[features]
+deb = []
+
+[dependencies]
+jiff = "0.2"
+ed25519-dalek = "3"
+quick-xml = "0.42"
+reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "rustls-tls-native-roots", "gzip"] }
+rustix = { version = "1", features = ["event", "fs", "system", "termios", "process"] }
+semver = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+tempfile.workspace = true
+tokio.workspace = true
+zbus.workspace = true
+unicode-segmentation = "1"
+unicode-width = "0.2"
