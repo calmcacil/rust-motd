@@ -1,0 +1,21 @@
+name: Pull request metadata
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+permissions: {}
+concurrency:
+  group: title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  title:
+    name: PR title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Conventional title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|refactor|docs|style|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^[:space:]].*'
+          [[ $TITLE =~ $pattern ]] || { echo '::error::Expected a conventional PR title'; exit 1; }
