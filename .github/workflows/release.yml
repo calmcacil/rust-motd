@@ -17,7 +17,7 @@ jobs:
       github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: release-prepare
     timeout-minutes: 20
     permissions:
@@ -62,7 +62,7 @@ jobs:
   dispatch:
     needs: prepare
     if: github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' && needs.prepare.outputs.action == 'dispatch'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 2
     permissions:
       actions: write
