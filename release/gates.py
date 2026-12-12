@@ -62,9 +62,12 @@ def resolve(sha, tag, mode):
     reviews = {}
     for r in pages(f"pulls/{pr['number']}/reviews"):
         if r["state"] != "COMMENTED":
-            reviews[r["user"]["id"]] = (r["state"], r["commit_id"])
-    require(("APPROVED", pr["head"]["sha"]) in reviews.values() and
-            all(state != "CHANGES_REQUESTED" for state, _ in reviews.values()), "missing head approval")
+            reviews[r["user"]["login"]] = (r["state"], r["commit_id"])
+    owner = REPO.split("/")[0]
+    require(reviews.get(owner) == ("APPROVED", pr["head"]["sha"]),
+            f"{owner} must approve the current head of release PR #{pr['number']}")
+    require(all(state != "CHANGES_REQUESTED" for state, _ in reviews.values()),
+            "release PR has unresolved change requests")
     version = tag[1:]
     manifest = json.loads(read(sha, "release/manifest.json"))
     if production:
