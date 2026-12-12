@@ -54,6 +54,8 @@ Trigger on PRs targeting `main` (including title edits), main pushes, merge grou
 
 ### `publish-release.yml` - Publish Release
 
+The owner approves the exact release PR head before merge. Successful CI on the merged revision permits automatic tagging and builds. The owner then approves `release-sign` once for signing and publication. Keep tag, signing and upload jobs in separate main-only environments; only signing requires a deployment review.
+
 Manual or app dispatch on `main` with `mode` (`rehearse`, `publish`, `recover`), exact full `sha` and stable `tag` matching `vX.Y.Z`. Default rehearsal. Reject noncanonical versions, prereleases, wrong repo or ref. Serialize production publication across all tags (`publish-stable`, no cancellation); rehearsal uses a separate SHA group. Production jobs require authorized environment access. Stop if a newer release superseded the intended latest version.
 
 1. **Resolve (5 min, read-only).** Match SHA to approved release PR, manifest, package version and green CI. Rehearsal may use the reviewed PR SHA with its green CI, never receives production secrets and stops after unsigned artifact inspection. Publish requires merged main ancestry. Verify the existing tag peels to exactly this SHA or create it once via the restricted release identity in a separate write step. Recovery requires an existing matching tag. Never move a tag.

@@ -10,7 +10,7 @@
 
 ## Scope and decisions
 
-Source and packaging implemented; see [combined readiness](../READINESS.md) for the partial verification and release hold. Approval to consolidate source does not authorize a deployment, workflow activation, signing-key change, release, APT publication or repository archival.
+See [combined readiness](../READINESS.md) for release and APT evidence. Live host migration requires separate approval.
 
 | APT package | Installed command | Activation |
 | --- | --- | --- |
@@ -106,6 +106,6 @@ Run these checks in disposable native amd64 and arm64 environments. Use the exis
 ## 7. Roll out and retire the old repository
 
 - [x] Recheck the agent repository for commits since import. Integrate any reviewed changes and repeat affected observations. Confirm both histories are reachable, all three binaries are reproducible and the source rollback point is documented. Before approval, keep the old repository usable and both repositories' automation dormant.
-- [ ] After gate closure and separate authorization, activate validation first. Then authorize release preparation, signing/publication and APT deployment in their respective phases. Verify public signatures, package indexes and installation from a clean client before migrating a real host.
+- [x] Activate validation, release preparation, signing/publication and APT deployment in their separately authorized phases. Verify public signatures, package indexes and installation from clean clients.
 - [ ] Switch one component at a time on an approved host. Compare login output, service ownership, workload counts and latency before proceeding. If a switch fails, restore the saved component and state. For an archive problem, restore the prior complete signed index without changing published package bytes.
-- [ ] After successful migration and rollback proof, obtain approval to add a relocation notice and archive `rust-motd-agent` read-only. Preserve history, old verification instructions and any public assets. Archiving is the final step, not a prerequisite for the merge.
+- [x] The owner deleted the undeployed `calmcacil/rust-motd-agent` port repository on 2026-12-12. It had no tags or releases. Its main history through `b80f0d6` remains in the [consolidated history](../../specs/CONSOLIDATION.md).
