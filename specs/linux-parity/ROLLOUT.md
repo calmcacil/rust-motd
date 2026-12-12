@@ -1,6 +1,6 @@
 # GitHub Actions and Linux release rollout
 
-**Initial APT deployment.** [v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) is public. The first Pages deployment is authorized. Keep automated refresh disabled until both clients verify the repository and recurring publication is approved. Record the workflow inventory and repository-level Actions switch separately. Never enable the switch as a side effect of a push.
+**Recurring APT publication.** [v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) is public. Both architectures verified the initial snapshot. The owner approved refresh after each publication and every Monday at 04:23 UTC. Every deployment must retain the previously signed package inventory.
 
 The starting points are the pinned [Go workflows](https://github.com/thewildhive/go-motd/tree/a3f6e1b4f65f5879f1c575ee731880e0f828d6e5/.github/workflows), [asset builders](https://github.com/thewildhive/go-motd/tree/a3f6e1b4f65f5879f1c575ee731880e0f828d6e5/.github/scripts) and [APT maintenance guide](https://github.com/thewildhive/go-motd/blob/a3f6e1b4f65f5879f1c575ee731880e0f828d6e5/docs/APT-REPOSITORY.md#L1-L61). Retain their CI, release PR, signing, recoverable upload and APT refresh capabilities. Change the publisher, toolchain, trust roots, platform matrix and release ordering: prepare a complete draft before making it visible to updaters.
 
