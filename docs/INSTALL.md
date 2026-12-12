@@ -1,6 +1,6 @@
 # Install rust-motd on Linux
 
-**Pre-release:** build from source until signed releases and the APT repository are available.
+[Release v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) includes standalone binaries and Debian packages with signed checksum manifests. The APT repository is pending.
 
 Use `amd64` for x86_64 or `arm64` for aarch64. Install the system CA bundle for HTTPS, including any local CA you rely on. Install time zone data if you need local calendar rules.
 
@@ -21,7 +21,7 @@ Use the full path to each trusted executable for comparison. Record the previous
 
 ## Verify a release
 
-After publication, use the scripts, `packaging/` and `release/public.pem` together from a trusted checkout. The Ed25519 public key's DER SHA-256 is `d832c702ba61dfc1683c595507d26512de91958aaa8ec760eccf3f8966ddb928`. Confirm it through an independent trusted channel. Stop if the fingerprint is missing or differs.
+Use the scripts, `packaging/` and `release/public.pem` together from a trusted checkout. The Ed25519 public key's DER SHA-256 is `d832c702ba61dfc1683c595507d26512de91958aaa8ec760eccf3f8966ddb928`. Confirm it through an independent trusted channel. Stop if the fingerprint is missing or differs.
 
 ```sh
 openssl pkey -pubin -in release/public.pem -outform DER | sha256sum
@@ -85,7 +85,7 @@ Stop if the backup already existed or differs. For standalone, use `./install.sh
 
 Run package operations as root from a trusted directory. Inspect `dpkg-query -S /usr/bin/motd` and the file itself first. Stop on a diversion, unmanaged file, link or foreign owner. If `go-motd` is installed, record `dpkg-query -W go-motd` and secure a verified copy of that version, then explicitly `apt-get remove go-motd` without purging. The packages conflict.
 
-After signed releases are available, run `./install-deb.sh 1.0.0` with the desired unprefixed version. It verifies the archive manifest, package, architecture and installed version. It installs `/usr/bin/motd` and only copyright and `config.json.sample` under `/usr/share/doc/rust-motd/`. It adds no APT source. Package builds use APT or the verified helper for upgrades and refuse `self-update`, including `--force`.
+Run `./install-deb.sh 1.0.0` with the desired unprefixed version. It verifies the archive manifest, package, architecture and installed version. It installs `/usr/bin/motd` and only copyright and `config.json.sample` under `/usr/share/doc/rust-motd/`. It adds no APT source. Package builds use APT or the verified helper for upgrades and refuse `self-update`, including `--force`.
 
 `/usr/local/bin/motd` can still win on PATH. With the verified backup above, `./install-deb.sh 1.0.0 --migrate` also saves a unique `motd.pre-deb.*` and atomically replaces that local executable with a link to `/usr/bin/motd` after installation. Record the exact backup name. A correct link needs no change. If migration fails, check both paths before retrying; the package may already be installed.
 

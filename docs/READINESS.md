@@ -78,4 +78,4 @@ The rows preserve the evidence at acceptance. “Prior” means only earlier res
 
 ## Promotion
 
-Native amd64 and arm64 builds passed on PR #9, the `4184651` merge and manual dispatch. The owner approved release preparation with Calm Package Releaser and a separate signing key. Publication remains disabled. Follow the [release runbook](RELEASE.md) for publication, APT and final PR-only protection of `main`. Keep the old repository usable until approved migration and rollback have succeeded.
+Native amd64 and arm64 builds passed on PR #9, the `4184651` merge and manual dispatch. The [release workflow](https://github.com/calmcacil/rust-motd/actions/runs/48985427569) published [v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) from `9984f25` after rehearsal and approval of PR #15. All 22 public assets and three signatures verified. Standalone update lookup reported 1.0.0 on native arm64 and emulated amd64. Follow the [release runbook](RELEASE.md) for APT and final PR-only protection of `main`. Keep the old repository usable until approved migration and rollback have succeeded.
