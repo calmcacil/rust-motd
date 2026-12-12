@@ -4,6 +4,16 @@
 
 **1.0 candidate:** build from source while verification is in progress. Signed downloads and APT distribution are pending.
 
+## Components
+
+| Package | Command | When to install |
+| --- | --- | --- |
+| `rust-motd` | `motd` | Login reports, configuration and updates. Works alone. |
+| `rust-motd-agent` | `motd-status-agent` | Rootless Podman workload status over a local socket. |
+| `rust-motd-drive-health` | `motd-drive-health` | Daily SMART/NVMe snapshots via an opt-in systemd timer. |
+
+Choose each independently. Both producers work with Go clients; `motd` also reads Go producers. See [agent setup](docs/agent/INSTALL.md) before activating a service. The [CLI license](LICENSE) and [producer notice](docs/agent/COPYRIGHT) have different scopes.
+
 ## Run locally
 
 From a reviewed checkout with mise and a Linux C toolchain:
@@ -32,7 +42,7 @@ The hostname banner uses embedded [FIGlet fonts](motd/assets/figlet/README.md). 
 
 Choose `standard`, `small`, `slant` or `big`. Set `rainbow` to `false` for an uncolored banner, or change `style` to `box`, `plain` or `none`. Omit `header` if Go also reads the file.
 
-The CLI counts distinct logged-in users through logind over D-Bus. With `system.container_status` configured, the same Unix socket request also asks the [Rust agent](https://github.com/calmcacil/rust-motd-agent) for monthly vnStat counters. `system.network.interface` selects the interface. If these sources are unavailable, the CLI tries local `who` or `vnstat` in system directories. JSON reports skip these terminal-only lookups.
+The CLI counts distinct logged-in users through logind over D-Bus. With `system.container_status` configured, the same Unix socket request also asks the [Rust agent](docs/agent/README.md) for monthly vnStat counters. `system.network.interface` selects the interface. If these sources are unavailable, the CLI tries local `who` or `vnstat` in system directories. JSON reports skip these terminal-only lookups.
 
 ## Build static binaries
 
@@ -42,9 +52,11 @@ mise run build-linux-arm64
 mise run build-linux-amd64
 ```
 
-Each executable is in `target/<triple>/release/motd`. Run `mise run format-check`, `mise run lint`, `mise run audit` and `mise run workflow-lint` separately. See [installation and rollback](docs/INSTALL.md) and [release rehearsal](docs/RELEASE.md) before switching installations.
+All three commands are in `target/<triple>/release/` (`bin/` for development). Run `mise run format-check`, `mise run lint`, `mise run audit` and `mise run workflow-lint` separately. See [installation and rollback](docs/INSTALL.md) and [release rehearsal](docs/RELEASE.md) before switching installations.
 
 ## 1.0 specification
+
+See [workspace and release decisions](specs/CONSOLIDATION.md), [producer behavior](specs/agent/linux-parity/PRODUCT.md) and [combined readiness](docs/READINESS.md).
 
 - [Product contract](specs/linux-parity/PRODUCT.md) - CLI, configuration, terminal and JSON behavior, integrations, installation and rollback.
 - [Compatibility baseline](specs/linux-parity/BASELINE.md) - pinned Go sources, observed behavior and conflict decisions.

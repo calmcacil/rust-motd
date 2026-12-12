@@ -97,10 +97,12 @@ After APT activation, fetch `rust-motd-archive-keyring.gpg` from `https://calmca
 install -Dm644 rust-motd-archive-keyring.gpg /etc/apt/keyrings/rust-motd-archive-keyring.gpg
 echo 'deb [signed-by=/etc/apt/keyrings/rust-motd-archive-keyring.gpg] https://calmcacil.github.io/rust-motd/ stable main' > /etc/apt/sources.list.d/rust-motd.list
 apt-get update
-apt-cache policy rust-motd
+apt-cache policy rust-motd rust-motd-agent rust-motd-drive-health
 ```
 
-Confirm the authenticated origin and candidate, then `apt-get --no-remove install rust-motd`. APT leaves any standalone executable in place.
+Confirm the authenticated origin and candidate, then `apt-get --no-remove install rust-motd`. APT leaves any standalone CLI in place. The CLI only suggests the optional producers. Neither `install.sh` nor `install-deb.sh` installs them.
+
+For workload status select `apt-get --no-remove install rust-motd-agent`. For daily drive snapshots select `apt-get --no-remove install rust-motd-drive-health`. Neither package requires the CLI or the other producer. Follow [producer preflight, activation and recovery](agent/INSTALL.md) before changing ownership. Installation alone does not initialize services. Verify `systemctl cat` and effective paths before activation. Use APT to upgrade, downgrade or remove each package independently; `motd self-update` only replaces a standalone CLI.
 
 ## Roll back
 
