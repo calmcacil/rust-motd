@@ -1,6 +1,6 @@
-mod command;
 mod inventory;
 mod lookup;
+mod systemd;
 
 use std::path::Path;
 
@@ -8,7 +8,6 @@ use tokio::time::{Instant, timeout_at};
 
 use crate::protocol::{CollectError, Health, State, Workload};
 use inventory::{Definition, Member};
-use lookup::Probe;
 
 const WORKERS: usize = 8;
 
@@ -19,11 +18,17 @@ pub async fn collect(home: &Path, deadline: Instant) -> Result<Vec<Workload>, Co
             .await
             .map_err(|_| CollectError::Internal)?
             .ok_or(CollectError::RuntimeUnavailable)?;
+        if definitions.is_empty() {
+            return Ok(Vec::new());
+        }
+        let bus = zbus::Connection::session()
+            .await
+            .map_err(|_| CollectError::RuntimeUnavailable)?;
         // Group similarly sized pods so their serial member rounds overlap.
         definitions.sort_unstable_by_key(|def| def.members.len());
         let mut rows = Vec::with_capacity(definitions.len());
         for group in definitions.chunks(WORKERS) {
-            rows.extend(inspect(group, &podman, deadline).await?);
+            rows.extend(inspect(group, &bus, &podman, deadline).await?);
         }
         Ok(rows)
     })
@@ -36,12 +41,11 @@ pub async fn collect(home: &Path, deadline: Instant) -> Result<Vec<Workload>, Co
 
 async fn inspect(
     group: &[Definition],
+    bus: &zbus::Connection,
     podman: &Path,
     deadline: Instant,
 ) -> Result<Vec<Workload>, CollectError> {
-    let units = Probe::Unit
-        .lookup(group.iter().map(|def| def.unit.as_str()), deadline)
-        .await?;
+    let units = systemd::lookup(bus, group).await?;
     let mut rows = Vec::with_capacity(group.len());
     let mut active = Vec::new();
     for def in group {
@@ -50,7 +54,7 @@ async fn inspect(
             state: State::Running,
             health: Health::None,
         };
-        match units.get(&def.unit).map(|show| unit_state(show)) {
+        match units.get(&def.unit).copied() {
             None => row.state = State::Unknown,
             Some((state @ (State::Failed | State::Stopped), success)) => {
                 for member in &def.members {
@@ -67,7 +71,7 @@ async fn inspect(
     // Inspect one member per pod per round, never two siblings concurrently.
     while !active.is_empty() {
         let names = active.iter().map(|(_, members)| members[0].name.as_str());
-        let statuses = Probe::Container(podman).lookup(names, deadline).await?;
+        let statuses = lookup::containers(podman, names, deadline).await?;
         active.retain_mut(|(index, members)| {
             let member = &members[0];
             let output = statuses.get(&member.name).map_or("", String::as_str);
@@ -79,25 +83,6 @@ async fn inspect(
         });
     }
     Ok(rows)
-}
-
-fn unit_state(show: &str) -> (State, bool) {
-    let mut active = "";
-    let mut result = "";
-    for line in show.lines() {
-        match line.split_once('=') {
-            Some(("ActiveState", value)) => active = value,
-            Some(("Result", value)) => result = value,
-            _ => {}
-        }
-    }
-    let unit = match (active, result) {
-        (_, "failed") => State::Failed,
-        ("inactive", "" | "success") => State::Stopped,
-        ("active", _) => State::Running,
-        _ => State::Unknown,
-    };
-    (unit, unit == State::Stopped && result == "success")
 }
 
 fn fold(row: &mut Workload, member: &Member, state: State, health: Health) {

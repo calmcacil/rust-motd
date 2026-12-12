@@ -9,7 +9,10 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout};
 
-use crate::protocol::{CollectError, Workload};
+use crate::{
+    bandwidth,
+    protocol::{CollectError, Workload},
+};
 
 const MAX_CLIENTS: usize = 32;
 const REQUEST_LIMIT: usize = 8192;
@@ -54,7 +57,7 @@ pub(crate) async fn run(
 async fn handle(mut stream: UnixStream, home: Option<&Path>) {
     // One request per connection: the header deadline also bounds reads and idle time.
     let response = match timeout(Duration::from_secs(2), read_request(&mut stream)).await {
-        Ok(Ok(())) => match home {
+        Ok(Ok(want_bandwidth)) => match home {
             Some(home) => {
                 let deadline = Instant::now() + Duration::from_millis(750);
                 let mut extra = [0];
@@ -64,8 +67,7 @@ async fn handle(mut stream: UnixStream, home: Option<&Path>) {
                         Ok(1) => Err(Failure::BadRequest),
                         _ => return,
                     },
-                    result = crate::quadlet::collect(home, deadline) =>
-                        result.map_err(Failure::Collection).and_then(snapshot),
+                    result = collect(home, deadline, want_bandwidth) => result,
                 }
             }
             None => Err(Failure::Busy),
@@ -88,7 +90,18 @@ async fn handle(mut stream: UnixStream, home: Option<&Path>) {
     .await;
 }
 
-async fn read_request(stream: &mut UnixStream) -> Result<(), Failure> {
+async fn collect(home: &Path, deadline: Instant, want_bandwidth: bool) -> Result<Vec<u8>, Failure> {
+    let (workloads, bandwidth) = tokio::join!(crate::quadlet::collect(home, deadline), async {
+        if want_bandwidth {
+            bandwidth::collect(deadline).await
+        } else {
+            None
+        }
+    });
+    snapshot(workloads.map_err(Failure::Collection)?, bandwidth)
+}
+
+async fn read_request(stream: &mut UnixStream) -> Result<bool, Failure> {
     let mut bytes = [0; REQUEST_LIMIT];
     let mut used = 0;
     while used < bytes.len() {
@@ -108,7 +121,7 @@ async fn read_request(stream: &mut UnixStream) -> Result<(), Failure> {
     Err(Failure::BadRequest)
 }
 
-fn validate(bytes: &[u8]) -> Result<(), Failure> {
+fn validate(bytes: &[u8]) -> Result<bool, Failure> {
     // The shortest header is four bytes ("X:\r\n").
     let mut headers = vec![httparse::EMPTY_HEADER; bytes.len() / 4];
     let mut request = httparse::Request::new(&mut headers);
@@ -131,6 +144,7 @@ fn validate(bytes: &[u8]) -> Result<(), Failure> {
     }
     let mut host = false;
     let mut length = false;
+    let mut bandwidth = false;
     for header in request.headers.iter() {
         if header.name.eq_ignore_ascii_case("Host") {
             if host
@@ -148,6 +162,8 @@ fn validate(bytes: &[u8]) -> Result<(), Failure> {
                 return Err(Failure::BadRequest);
             }
             length = true;
+        } else if header.name.eq_ignore_ascii_case("X-Motd-Bandwidth") {
+            bandwidth = header.value == b"1";
         } else if header.name.eq_ignore_ascii_case("Transfer-Encoding") {
             return Err(Failure::BadRequest);
         }
@@ -155,7 +171,7 @@ fn validate(bytes: &[u8]) -> Result<(), Failure> {
     if !host {
         return Err(Failure::BadRequest);
     }
-    Ok(())
+    Ok(bandwidth)
 }
 
 #[derive(Serialize)]
@@ -163,9 +179,14 @@ struct Snapshot {
     protocol_version: u8,
     observed_at: String,
     workloads: Vec<Workload>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bandwidth: Option<bandwidth::History>,
 }
 
-fn snapshot(mut workloads: Vec<Workload>) -> Result<Vec<u8>, Failure> {
+fn snapshot(
+    mut workloads: Vec<Workload>,
+    bandwidth: Option<bandwidth::History>,
+) -> Result<Vec<u8>, Failure> {
     let observed_at = OffsetDateTime::now_utc()
         .format(&Rfc3339)
         .map_err(|_| Failure::Collection(CollectError::Internal))?;
@@ -175,14 +196,19 @@ fn snapshot(mut workloads: Vec<Workload>) -> Result<Vec<u8>, Failure> {
     {
         return Err(Failure::Collection(CollectError::Internal));
     }
-    let snapshot = Snapshot {
+    let mut snapshot = Snapshot {
         protocol_version: 1,
         observed_at,
         workloads,
+        bandwidth,
     };
     let mut body = vec![0; RESPONSE_LIMIT];
     let mut remaining = &mut body[..RESPONSE_LIMIT - 1];
-    serde_json::to_writer(&mut remaining, &snapshot).map_err(|_| Failure::TooLarge)?;
+    if serde_json::to_writer(&mut remaining, &snapshot).is_err() {
+        snapshot.bandwidth.take().ok_or(Failure::TooLarge)?;
+        remaining = &mut body[..RESPONSE_LIMIT - 1];
+        serde_json::to_writer(&mut remaining, &snapshot).map_err(|_| Failure::TooLarge)?;
+    }
     let len = RESPONSE_LIMIT - remaining.len();
     body[len - 1] = b'\n';
     body.truncate(len);

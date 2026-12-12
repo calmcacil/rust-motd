@@ -2,7 +2,11 @@
 
 Implementation `97a02a5982b57aa2160956e3a28c91d9630a1bc7`. Release blocked. Source of truth: [published v0.4.1](specs/linux-parity/BASELINE.md). Observations below are from actual commands, isolated filesystems and real MOTD clients. No host services, disks, accounts or group settings were changed.
 
-## Build and evidence
+## 1.0 native lookups
+
+The following observations supersede the original workload lookup path. On native arm64, `curl --unix-socket <socket> http://localhost/v1/status` returned the same five sorted rows as `8f3bf2d` for healthy, unchecked, starting, stopped and unhealthy workloads. The service had Podman and vnStat in its private `/usr/bin`, without systemctl. The process trace showed the user bus connection and one batched Podman inspection. Adding `-H 'X-Motd-Bandwidth: 1'` invoked `/usr/bin/vnstat --json m 2` and added only monthly data (264783508 bytes each way from a real loopback database). Both clients reported `2 of 5 online`. Without local helpers the Rust CLI rendered `0.25 GB / 0.64 GB est` in each direction. The same figures appeared with the older agent and local vnStat. Release and hardware gates remain open.
+
+## Original build and evidence
 
 Native Linux arm64, Rust 1.100.1. `mise run build`, `mise run format-check`, `mise run lint`, `mise run audit`, `mise exec -- shellcheck packaging/release` and `git diff --check` succeeded. Audit reported no findings across 44 locked packages. `mise exec -- cargo build --locked --workspace --release --target aarch64-unknown-linux-musl --target x86_64-unknown-linux-musl` produced four static executables. Native arm64 and QEMU x86-64 both printed `v1.0.0` for the status agent; amd64 emulation is not native sign-off.
 

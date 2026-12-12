@@ -22,7 +22,7 @@ async fn read(stream: impl AsyncRead + Unpin) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
-pub(super) async fn run(cmd: &mut Command, deadline: Instant) -> Option<String> {
+pub(crate) async fn run(cmd: &mut Command, deadline: Instant) -> Option<String> {
     let permit = PROCESSES.acquire().await.ok()?;
     if Instant::now() >= deadline {
         return None;

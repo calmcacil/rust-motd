@@ -1,4 +1,6 @@
+mod bandwidth;
 mod cli;
+mod command;
 mod config;
 mod http;
 mod install;
