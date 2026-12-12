@@ -1,6 +1,6 @@
 # Linux release operations
 
-The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The APT template under `release/workflows/` is inert. Record the workflow inventory and repository Actions switch separately.
+The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The [APT workflow](../.github/workflows/apt-pages.yml) accepts manual dispatch on `main` for the initial deployment. Record the workflow inventory and repository Actions switch separately.
 
 The [Linux 1.0 acceptance decision](READINESS.md) closes local verification. [CI](../.github/workflows/ci.yml) and [release preparation](../.github/workflows/release.yml) are active. Leave `RELEASE_MODE` unset for rehearsal. One workspace version, release PR, changelog and tag cover every component. The updater remains CLI-only.
 
@@ -50,7 +50,7 @@ The indexer authenticates both signatures and rechecks package and index hashes.
 
 5. **Protect main.** After both architectures receive verified signed packages from APT and refresh is operational, require pull requests and the GitHub Actions `Required` check on `main`. Apply the rule to administrators and automation without direct-push bypasses. Block force pushes and deletion. Verify the effective rules and a normal PR merge before handing installed-host migration to fleet operations.
 
-For each decision record actor, approved SHA, run IDs, tag, release URL, fingerprints, hashes and previous known-good version. A dispatch does not replace approval. Lint disposable `.yml` copies with actionlint and offline zizmor. The two scoped `workflow_run` exceptions require trusted main code and independent source validation; never consume the triggering run's checkout or artifacts.
+For each decision record actor, approved SHA, run IDs, tag, release URL, fingerprints, hashes and previous known-good version. A dispatch does not replace approval. Run `mise run workflow-lint` for actionlint and offline zizmor. Each `workflow_run` trigger requires trusted main code and independent source validation; never consume the triggering run's checkout or artifacts.
 
 ## Client and recovery checks
 

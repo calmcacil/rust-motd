@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-stage=$(mktemp -d)
-trap 'rm -rf -- "$stage"' EXIT
-for template in release/workflows/*.yml.in; do
-  name=${template##*/}
-  cp -- "$template" "$stage/${name%.in}"
-done
-actionlint "$stage"/*.yml
-zizmor --offline "$stage"/*.yml
+actionlint .github/workflows/*.yml
+zizmor --offline .github/workflows/*.yml

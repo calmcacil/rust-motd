@@ -1,13 +1,6 @@
 name: Publish APT Repository
 on:
   workflow_dispatch:
-  # Only main dispatches; collect.py verifies the source and reads public releases, never triggering artifacts.
-  workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [Publish Release]
-    types: [completed]
-    branches: [main]
-  schedule:
-    - cron: '23 4 * * 1'
 permissions: {}
 concurrency:
   group: apt-pages
@@ -16,16 +9,13 @@ jobs:
   collect:
     if: >-
       github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || (vars.APT_MODE == 'refresh' &&
-      (github.event_name == 'schedule' || (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_repository.full_name == github.repository))))
+      github.event_name == 'workflow_dispatch' && vars.APT_MODE == 'initial'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       ready: ${{ steps.collect.outputs.ready }}
     permissions:
       contents: read
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
