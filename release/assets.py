@@ -11,11 +11,15 @@ import sys
 import tarfile
 import tempfile
 
+import debs
+
 TARGETS = {"amd64": "x86_64-unknown-linux-musl", "arm64": "aarch64-unknown-linux-musl"}
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PUBLIC = Path(__file__).with_name("public.pem")
 RAW = "checksums.txt"
 ARCHIVES = "archive-checksums.txt"
+COLLECTORS = "collector-checksums.txt"
+EXECUTABLES = {f"{cmd}-linux-{arch}" for cmd in debs.COMMAND.values() for arch in TARGETS}
 
 
 def require(ok, message):
@@ -28,17 +32,30 @@ def version_tuple(version):
     return tuple(map(int, version.split(".")))
 
 
-def names(version, arch):
+def packages(version, arch):
     version_tuple(version)
     require(arch in TARGETS, "unsupported architecture")
-    return (f"motd-linux-{arch}", f"motd-{version}-linux-{arch}.tar.gz",
-            f"rust-motd_{version}-1_{arch}.deb")
+    return {debs.filename(pkg, version, arch): pkg for pkg in debs.COMMAND}
+
+
+def archive_name(version, arch):
+    return f"motd-{version}-linux-{arch}.tar.gz"
+
+
+def names(version, arch):
+    lane = {archive_name(version, arch), *packages(version, arch)}
+    lane.update(name for name in EXECUTABLES if name.endswith("-" + arch))
+    if arch == "amd64":
+        lane.update(debs.UNITS)
+    return lane
 
 
 def manifests(version):
-    lanes = [names(version, arch) for arch in TARGETS]
-    return {RAW: [lane[0] for lane in lanes],
-            ARCHIVES: sorted(name for lane in lanes for name in lane[1:])}
+    raw = {f"motd-linux-{arch}" for arch in TARGETS}
+    archives = {archive_name(version, arch) for arch in TARGETS}
+    archives.update(debs.filename(debs.CLI, version, arch) for arch in TARGETS)
+    payloads = set().union(*(names(version, arch) for arch in TARGETS))
+    return {RAW: sorted(raw), ARCHIVES: sorted(archives), COLLECTORS: sorted(payloads - raw - archives)}
 
 
 def inventory(version, signed=True):
@@ -85,48 +102,61 @@ def elf(data, arch):
         require(b"(NEEDED)" not in dynamic, "unexpected dynamic dependency")
 
 
-def package(path, version, arch):
-    require(path.name == names(version, arch)[2], "incorrect deb filename")
+def package(path, version, arch, *, staged=False):
+    component = packages(version, arch).get(path.name)
+    require(component, "incorrect deb filename")
     regular(path)
-    fields = {"Package": "rust-motd", "Version": f"{version}-1", "Architecture": arch,
-              "Section": "utils", "Priority": "optional", "Conflicts": "go-motd"}
-    for field, value in fields.items():
-        actual = subprocess.check_output(["dpkg-deb", "-f", path, field], text=True).strip()
-        require(actual == value, f"{path.name}: wrong {field}")
-    binary = "usr/bin/motd"
-    files = {binary, "usr/share/doc/rust-motd/copyright", "usr/share/doc/rust-motd/config.json.sample"}
-    for option, allowed in [("--ctrl-tarfile", {"control", "md5sums"}), ("--fsys-tarfile", files)]:
+    files, controls = debs.contents(component, version, arch)
+    binary = "usr/bin/" + debs.COMMAND[component]
+    files[binary] = None
+    executable = None
+    for option, allowed in [("--ctrl-tarfile", controls), ("--fsys-tarfile", files)]:
         data = subprocess.check_output(["dpkg-deb", option, path])
         dirs = {str(d) for name in allowed for d in Path(name).parents}
         seen = set()
         with tarfile.open(fileobj=io.BytesIO(data)) as tar:
             for item in tar:
                 name = item.name.removeprefix("./")
-                require(item.uid == item.gid == 0 and name not in seen and
+                mode = 0o755 if item.isdir() or name == binary or (name in controls and name != "control") else 0o644
+                require(item.uid == item.gid == 0 and item.mode == mode and name not in seen and
                         ((item.isdir() and name in dirs) or (item.isfile() and name in allowed)),
                         f"{path.name}: unsafe member {item.name!r}")
                 seen.add(name)
+                if item.isdir():
+                    continue
+                content = tar.extractfile(item).read()
                 if name == binary:
-                    require(item.mode == 0o755, "incorrect packaged binary mode")
-                    elf(tar.extractfile(item).read(), arch)
-        require(allowed - seen <= {"md5sums"}, f"{path.name}: missing package files")
+                    elf(content, arch)
+                    executable = content
+                elif staged or name == "control":
+                    require(content == allowed[name], f"{path.name}: unexpected {name}")
+        require(not allowed.keys() - seen, f"{path.name}: missing package files")
+    return executable
 
 
 def inspect_lane(directory, version, arch):
-    raw, archive, deb = (directory / name for name in names(version, arch))
-    info = regular(raw)
-    require(stat.S_IMODE(info.st_mode) == 0o755 and info.st_size <= 100 * 1024**2,
-            f"{raw.name}: invalid mode or size")
-    data = raw.read_bytes()
-    elf(data, arch)
-    regular(archive)
-    with tarfile.open(archive, "r:gz") as tar:
-        items = tar.getmembers()
-        require(len(items) == 1 and items[0].name == raw.name and items[0].isfile() and
-                items[0].uid == items[0].gid == 0 and items[0].mode == 0o755 and
-                items[0].size == len(data) and tar.extractfile(items[0]).read() == data,
-                f"{archive.name}: expected one root-owned matching executable")
-    package(deb, version, arch)
+    for filename, component in packages(version, arch).items():
+        raw = directory / f"{debs.COMMAND[component]}-linux-{arch}"
+        info = regular(raw)
+        require(stat.S_IMODE(info.st_mode) == 0o755 and info.st_size <= 100 * 1024**2,
+                f"{raw.name}: invalid mode or size")
+        data = raw.read_bytes()
+        elf(data, arch)
+        packaged = package(directory / filename, version, arch, staged=True)
+        if component != debs.CLI:
+            require(packaged == data, f"{filename}: producer binary mismatch")
+            continue
+        require(packaged != data, "CLI deb must be built separately")
+        archive = directory / archive_name(version, arch)
+        regular(archive)
+        with tarfile.open(archive, "r:gz") as tar:
+            items = tar.getmembers()
+            require(len(items) == 1 and items[0].name == raw.name and items[0].isfile() and
+                    items[0].uid == items[0].gid == 0 and items[0].mode == 0o755 and
+                    items[0].size == len(data) and tar.extractfile(items[0]).read() == data,
+                    f"{archive.name}: expected one root-owned matching executable")
+    for name in names(version, arch).intersection(debs.UNITS):
+        require((directory / name).read_bytes() == debs.unit(name), f"unexpected {name}")
 
 
 def public_der(pem):
@@ -150,6 +180,21 @@ def verify_manifest(directory, manifest, expected, public):
     return dict(zip(expected, (value.decode() for value in match.groups())))
 
 
+def collectors(version, directory, public):
+    payloads = manifests(version)[COLLECTORS]
+    standalone = {name for name in payloads if not name.endswith(".deb")}
+    exact(directory, standalone | {COLLECTORS, COLLECTORS + ".sig"})
+    hashes = verify_manifest(directory, COLLECTORS, payloads, public)
+    for name in standalone:
+        path = directory / name
+        require(digest(path) == hashes[name], f"{name}: digest mismatch")
+        if name in debs.UNITS:
+            require(path.read_bytes() == debs.unit(name), f"unexpected {name}")
+        else:
+            elf(path.read_bytes(), name.rsplit("-", 1)[1])
+    print(f"Verified standalone collectors for v{version}")
+
+
 def verify(version, directory, public):
     exact(directory, inventory(version))
     for manifest, payloads in manifests(version).items():
@@ -157,7 +202,7 @@ def verify(version, directory, public):
             require(digest(directory / name) == expected, f"{name}: digest mismatch")
     for arch in TARGETS:
         inspect_lane(directory, version, arch)
-    print(f"Verified ten assets for v{version}")
+    print(f"Verified {len(inventory(version))} assets for v{version}")
 
 
 def sign(version, directory):
@@ -189,7 +234,9 @@ if __name__ == "__main__":
         sign(version, Path(directory))
     elif command == "verify":
         verify(version, Path(directory), Path(args[0]))
+    elif command == "collectors":
+        collectors(version, Path(directory), Path(args[0]))
     elif command == "inspect":
         inspect_lane(Path(directory), version, args[0])
     else:
-        raise SystemExit("expected sign, verify or inspect")
+        raise SystemExit("expected sign, verify, collectors or inspect")

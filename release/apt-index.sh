@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Input: packages already authenticated against archive-checksums.txt.
+# Input: packages already authenticated against both package-bearing manifests.
 set -euo pipefail
 [[ $# == 2 ]] || { echo 'usage: apt-index.sh PACKAGES_DIR OUTDIR' >&2; exit 2; }
 : "${APT_SIGNING_FINGERPRINT:?OpenPGP fingerprint required}"

@@ -13,6 +13,8 @@ case $arch in
   *) echo "Unsupported Linux architecture: $arch" >&2; exit 2 ;;
 esac
 
+workspace=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+[[ $workspace == "$version" ]] || { echo "Workspace version: $workspace, requested: $version" >&2; exit 1; }
 public=release/public.pem
 if [[ ! -s $public || -L $public ]]; then
   echo "Missing $public: provision the release verification key before packaging" >&2
@@ -30,10 +32,10 @@ MOTD_BUILD_DATE=$(date -u -d "@$SOURCE_DATE_EPOCH" +%d%m%y)
 export MOTD_BUILD_DATE
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-build=(cargo build --release --locked --target "$target" --bin motd)
-binary="${CARGO_TARGET_DIR:-target}/$target/release/motd"
-"${build[@]}"
-install -m755 "$binary" "$stage/standalone"
-"${build[@]}" --features deb
-install -m755 "$binary" "$stage/deb"
-packaging/package-arch.sh "$version" "$arch" "$stage/standalone" "$stage/deb" "$out"
+build=(cargo build --release --locked --target "$target")
+bin="${CARGO_TARGET_DIR:-target}/$target/release"
+"${build[@]}" --workspace
+install -m755 "$bin/motd" "$stage/standalone"
+"${build[@]}" -p rust-motd --bin motd --features deb
+packaging/package-arch.sh "$version" "$arch" "$stage/standalone" "$bin/motd" "$out" "$bin"
+python3 -B release/assets.py inspect "$version" "$out" "$arch"

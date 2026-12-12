@@ -2,24 +2,34 @@
 
 Choose status, daily drive health, or both. They operate independently. Existing installations should use **Switch and recover** below. Run administrative steps only on an approved host; stop on unexpected output. Commands assume Bash and systemd.
 
-## Verify before installing
+## Debian and Ubuntu packages
 
-Pin a reviewed Rust release and obtain its public PEM and SHA-256 fingerprint through independent trusted channels. Without both, stop. A Go or Rust MOTD key, a checksum alone or a key downloaded alongside the files cannot establish this publisher's identity.
+Release and APT activation are pending. After publication use the independently authenticated Rust MOTD source described in `docs/INSTALL.md`. Choose `apt-get install rust-motd-agent` or `apt-get install rust-motd-drive-health` independently. Neither installs the CLI. Fresh installs leave services inactive. Before an upgrade, inspect effective units and back up as in **Switch and recover**. Stop if another owner, unmanaged file, pending manager reload, shadowing command or override is present.
 
-Use a trusted source checkout of that revision for `packaging/release`, `Cargo.toml` and `contrib/`. Download all eight assets from the approved `rust-motd-agent` release to a new private directory: both `motd-{status-agent,drive-health}-linux-{amd64,arm64}` pairs, `motd-drive-health.service`, `motd-drive-health.timer`, `checksums.txt` and `checksums.txt.sig`. Reject duplicate names before saving. Set `bundle` and `key` to absolute paths outside each other. Use GNU coreutils, diffutils, grep, sed and OpenSSL 3.
+For the packaged agent set `agent=/usr/bin/motd-status-agent` and follow **New status service**, skipping the binary copy. Inspect `systemctl show -p ExecStart motd-status-agent.service` for that exact path. The explicit installer enables and starts the service. For the packaged collector follow **New daily collection**, skipping both the executable and unit copies. Require `FragmentPath` under `/usr/lib/systemd/system`, no `DropInPaths`, and `ExecStart=/usr/bin/motd-drive-health`. Arrange smartctl separately: installing smartmontools can enable smartd. Resolve polling ownership before installing or starting either monitor.
+
+To migrate, record `type -a` and `dpkg-query -S` for each binary, check `/proc/MAINPID/exe`, and follow step 1 of **Switch and recover**. Stop and disable only the selected service or timer, wait for any collection, then move its verified unmanaged executable and standalone units out of PATH and systemd search paths. Use the owning package manager for packaged files. Run `systemctl daemon-reload`. Install the selected package. Keep disabled components inactive. For an enrolled but inactive agent, review the saved unit and change only its executable path, then restore its original enablement without starting it. Restore active and enabled states separately. Verify the effective command, reader access and both client reports before proceeding. Never run two owners.
+
+Upgrades restart only an already active packaged agent. Verify the socket after restart. No hook runs a drive probe. On failure stop that component, retain diagnostics, and install the previous authenticated version with `apt-get install --allow-downgrades PACKAGE=VERSION-1`. For a return to standalone remove the package first, then restore saved files, reload the manager and restore the previous states as in step 5 below. `apt-get remove PACKAGE` disables and stops only that component, retaining operator files (including generated agent unit and tmpfiles rule), memberships, linger, inventory and snapshot. To explicitly delete the selected agent config and generated files, use **Retire independently** before package removal. Never manually delete package-owned files.
+
+## Verify standalone files before installing
+
+Pin a reviewed `calmcacil/rust-motd` release and obtain its public PEM and SHA-256 fingerprint through independent trusted channels. Without both, stop. Do not transfer trust from Go or a previous publisher.
+
+Use the matching trusted source checkout and Python 3.11+, GNU coreutils, binutils and OpenSSL 3. Download `collector-checksums.txt`, `collector-checksums.txt.sig`, both `motd-{status-agent,drive-health}-linux-{amd64,arm64}` pairs and `motd-drive-health.{service,timer}` into a new private directory. Reject duplicate names before saving. Keep the key outside the directory.
 
 ```bash
 set -o pipefail
 tag=v1.0.0
-bundle=$HOME/downloads/rust-motd-agent-$tag
-key=$HOME/trusted/rust-motd-agent.pem
+bundle=$HOME/downloads/rust-motd-collectors-$tag
+key=$HOME/trusted/rust-motd.pem
 openssl pkey -pubin -in "$key" -pubout -outform DER | sha256sum
 ```
 
 Compare the entire hex digest to the independently confirmed fingerprint. Only on an exact match, from the trusted checkout:
 
 ```bash
-packaging/release verify "$tag" "$bundle" "$key" || exit 1
+python3 -B release/assets.py collectors "${tag#v}" "$bundle" "$key" || exit 1
 case $(uname -m) in
   x86_64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;

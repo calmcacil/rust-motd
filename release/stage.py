@@ -11,7 +11,7 @@ import sys
 import tempfile
 import zipfile
 
-from assets import TARGETS, digest, exact, inspect_lane, inventory, names, require
+from assets import EXECUTABLES, TARGETS, digest, exact, inspect_lane, inventory, names, require
 from github import API, guard, pages, summary
 
 
@@ -37,7 +37,8 @@ def build(arch):
     directory.mkdir()
     subprocess.run(["tools/build-arch", version, arch, directory], check=True)
     exact(directory, names(version, arch))
-    inspect_lane(directory, version, arch)
+    require(text(directory / f"motd-status-agent-linux-{arch}", "version") == "v" + version,
+            "wrong native agent version")
     info = metadata(directory, arch)
     info["compiler"] = text("rustc", "-Vv")
     encoded = json.dumps(info, indent=2)
@@ -67,7 +68,7 @@ def fetch(name, directory, expected=None):
                 dest = directory / name
                 with z.open(member) as src, dest.open("xb") as out:
                     shutil.copyfileobj(src, out)
-                if name.startswith("motd-linux-"):
+                if name in EXECUTABLES:
                     dest.chmod(0o755)
 
 

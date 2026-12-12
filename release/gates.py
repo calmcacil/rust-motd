@@ -69,11 +69,19 @@ def resolve(sha, tag, mode):
     manifest = json.loads(read(sha, "release/manifest.json"))
     if production:
         require(json.loads(read("main", "release/manifest.json")) == manifest, "stale manifest")
-    cargo = tomllib.loads(read(sha, "Cargo.toml"))["package"]
+    cargo = tomllib.loads(read(sha, "Cargo.toml"))["workspace"]
     locked = tomllib.loads(read(sha, "Cargo.lock"))["package"]
-    require(manifest == {".": version} and cargo["name"] == "rust-motd" and cargo["version"] == version
-            and [p["version"] for p in locked if p["name"] == "rust-motd"] == [version],
+    members = {"motd": "rust-motd", "protocol": "motd-protocol",
+               "status-agent": "motd-status-agent", "drive-health": "motd-drive-health"}
+    require(manifest == {".": version} and cargo["package"]["version"] == version
+            and sorted(cargo["members"]) == sorted(members)
+            and sorted((p["name"], p["version"]) for p in locked if "source" not in p)
+            == sorted((name, version) for name in members.values()),
             "manifest, Cargo.toml and lock must agree")
+    for folder, name in members.items():
+        member = tomllib.loads(read(sha, f"{folder}/Cargo.toml"))["package"]
+        require(member["name"] == name and member["version"] == {"workspace": True},
+                f"{folder} must inherit the workspace version")
     require(read(sha, "release/public.pem") == Path("release/public.pem").read_text(), "key drift")
     require(read(sha, "CHANGELOG.md") == read(pr["head"]["sha"], "CHANGELOG.md"), "notes drift")
     if mode == "recover" or published:
@@ -107,7 +115,8 @@ def prepare():
     kind = re.match(r"(feat|fix|perf|refactor|build)(?:\([^()]+\))?!?: ", message)
     breaking = re.search(r"^\w+(?:\([^()]+\))?!: |^BREAKING[ -]CHANGE: ", message, re.M)
     if not breaking and (not kind or (kind[1] == "build" and not any(
-            f["filename"].startswith(("Cargo.", "src/", "build.rs", "tools/build-arch", "mise.toml"))
+            f["filename"].startswith(("Cargo.", "motd/", "status-agent/", "drive-health/", "protocol/",
+                                      "packaging/", "release/debs.py", "tools/build-arch", "mise.toml"))
             for f in commit["files"]))):
         summary("No release-bearing main change.")
         return

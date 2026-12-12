@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from assets import PUBLIC, digest, inventory, regular, require, verify
+from assets import EXECUTABLES, PUBLIC, digest, inventory, regular, require, verify
 from gates import read
 from github import API, WEB, api, current, guard, pages, pinned_tag, public_download, summary
 
@@ -31,7 +31,7 @@ def resume_local(version, staged, directory, public):
     for name in sorted(missing_files(version, directory, staged)):
         with (directory / name).open("xb") as out, (staged / name).open("rb") as src:
             shutil.copyfileobj(src, out)
-        if name.startswith("motd-linux-"):
+        if name in EXECUTABLES:
             (directory / name).chmod(0o755)
     verify(version, directory, public)
 
@@ -51,7 +51,7 @@ def download(release, tag, directory, staged=None, partial=False):
             url = f"{WEB}/releases/download/{tag}/{name}"
             require(item["browser_download_url"] == url, "public asset path mismatch")
             public_download(url, path)
-        if name.startswith("motd-linux-"):
+        if name in EXECUTABLES:
             path.chmod(0o755)
     if staged:
         expected = missing_files(tag[1:], directory, staged)

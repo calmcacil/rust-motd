@@ -1,7 +1,11 @@
 {
   "packages": {
     ".": {
-      "release-type": "rust",
+      "release-type": "simple",
+      "extra-files": [
+        {"type": "toml", "path": "Cargo.toml", "jsonpath": "$.workspace.package.version"},
+        {"type": "toml", "path": "Cargo.lock", "jsonpath": "$.package[?(!@.source)].version"}
+      ],
       "initial-version": "1.0.0",
       "include-component-in-tag": false,
       "changelog-sections": [

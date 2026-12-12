@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 
-from assets import (ARCHIVES, PUBLIC, TARGETS, digest, inventory, manifests, names,
+from assets import (ARCHIVES, COLLECTORS, PUBLIC, TARGETS, digest, inventory, manifests, packages as package_names,
                     package, require, verify_manifest)
 from github import REPO, WEB, api, guard, output, pages, public_download, stable, summary
 
@@ -67,22 +67,24 @@ def collect():
     for tag, release in releases.items():
         version = tag[1:]
         assets = list(pages(f"releases/{release['id']}/assets"))
-        require(len(assets) == 10 and {a["name"] for a in assets if a["state"] == "uploaded"}
+        require(len(assets) == len(inventory(version)) and {a["name"] for a in assets if a["state"] == "uploaded"}
                 == inventory(version), "incomplete public release")
         base = f"{WEB}/releases/download/{tag}"
         historic = PUBLIC.parent / "keys" / f"{tag}.pem"
         with tempfile.TemporaryDirectory() as temp:
-            for name in (ARCHIVES, ARCHIVES + ".sig"):
-                public_download(f"{base}/{name}", Path(temp) / name)
-            entries = verify_manifest(Path(temp), ARCHIVES, manifests(version)[ARCHIVES],
-                                      historic if historic.exists() else PUBLIC)
+            entries = {}
+            for manifest in (ARCHIVES, COLLECTORS):
+                for name in (manifest, manifest + ".sig"):
+                    public_download(f"{base}/{name}", Path(temp) / name)
+                entries.update(verify_manifest(Path(temp), manifest, manifests(version)[manifest],
+                                               historic if historic.exists() else PUBLIC))
         for arch in TARGETS:
-            name = names(version, arch)[2]
-            public_download(f"{base}/{name}", dest / name)
-            actual = digest(dest / name)
-            require(actual == entries[name] and actual not in packages.values(), "wrong or duplicate package")
-            package(dest / name, version, arch)
-            packages[name] = actual
+            for name in package_names(version, arch):
+                public_download(f"{base}/{name}", dest / name)
+                actual = digest(dest / name)
+                require(actual == entries[name] and actual not in packages.values(), "wrong or duplicate package")
+                package(dest / name, version, arch)
+                packages[name] = actual
     if os.environ["APT_MODE"] != "initial":
         with tempfile.TemporaryDirectory() as temp:
             retained(Path(temp), packages)
