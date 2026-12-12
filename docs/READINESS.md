@@ -78,4 +78,4 @@ The rows preserve the evidence at acceptance. “Prior” means only earlier res
 
 ## Promotion
 
-The owner approved CI only. `f51ed44` activated the native amd64 and arm64 jobs with read-only permissions and a repository allowlist of five SHA-pinned actions. Require both builds before release preparation. Follow the [release runbook](RELEASE.md) for signing, publication, APT and final PR-only protection of `main`. Keep the old repository usable until approved migration and rollback have succeeded.
+Native amd64 and arm64 builds passed on PR #9, the `4184651` merge and manual dispatch. The owner approved release preparation with Calm Package Releaser and a separate signing key. Publication remains disabled. Follow the [release runbook](RELEASE.md) for publication, APT and final PR-only protection of `main`. Keep the old repository usable until approved migration and rollback have succeeded.

@@ -1,6 +1,6 @@
 # Install rust-motd on Linux
 
-**Pre-release:** you can build from source. Signed releases and the APT repository are pending. The installers stop before downloading anything until `calmcacil/rust-motd` provisions `release/public.pem`. No production fingerprints are available yet.
+**Pre-release:** build from source until signed releases and the APT repository are available.
 
 Use `amd64` for x86_64 or `arm64` for aarch64. Install the system CA bundle for HTTPS, including any local CA you rely on. Install time zone data if you need local calendar rules.
 
@@ -21,7 +21,7 @@ Use the full path to each trusted executable for comparison. Record the previous
 
 ## Verify a release
 
-After publication, use the scripts, `packaging/` and `release/public.pem` together from a trusted checkout. Compare the SHA-256 of the Ed25519 public key's DER encoding with the project's independently published fingerprint. Stop if either is missing or differs.
+After publication, use the scripts, `packaging/` and `release/public.pem` together from a trusted checkout. The Ed25519 public key's DER SHA-256 is `d832c702ba61dfc1683c595507d26512de91958aaa8ec760eccf3f8966ddb928`. Confirm it through an independent trusted channel. Stop if the fingerprint is missing or differs.
 
 ```sh
 openssl pkey -pubin -in release/public.pem -outform DER | sha256sum
