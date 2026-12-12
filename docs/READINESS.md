@@ -1,6 +1,6 @@
 # Combined Linux 1.0 readiness
 
-**Implementation accepted, 2026-12-12.** The owner accepted `18ce013` for Linux 1.0 and waived the remaining local CLI and producer checks, including controlled benchmarks. The first native amd64 build moves to GitHub Actions alongside arm64. CI activation still needs approval. The [consolidation contract](../specs/CONSOLIDATION.md) records the two pre-merge commits, rights and recovery points. The original [producer observations](agent/IMPLEMENTATION_REPORT.md) and pre-merge CLI results remain historical evidence only.
+**Implementation accepted, 2026-12-12.** The owner accepted `18ce013` for Linux 1.0 and waived the remaining local CLI and producer checks, including controlled benchmarks. The [consolidation contract](../specs/CONSOLIDATION.md) records the two pre-merge commits, rights and recovery points. The original [producer observations](agent/IMPLEMENTATION_REPORT.md) and pre-merge CLI results remain historical evidence only.
 
 ## Local rehearsal, 2026-12-12
 
@@ -78,4 +78,4 @@ The rows preserve the evidence at acceptance. “Prior” means only earlier res
 
 ## Promotion
 
-Next, review the pinned build image and request CI-only activation. Require successful native amd64 and arm64 builds before release preparation. Follow the [release runbook](RELEASE.md) for signing, publication and APT approvals. Keep the old repository usable until approved migration and rollback have succeeded.
+The owner approved CI only. `f51ed44` activated the native amd64 and arm64 jobs with read-only permissions and a repository allowlist of five SHA-pinned actions. Require both builds before release preparation. Follow the [release runbook](RELEASE.md) for signing, publication, APT and final PR-only protection of `main`. Keep the old repository usable until approved migration and rollback have succeeded.

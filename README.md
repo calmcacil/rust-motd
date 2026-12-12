@@ -2,7 +2,7 @@
 
 `rust-motd` is a native Linux login report for amd64 and arm64. It uses the `motd` command, JSON settings and report format of `go-motd`. The Rust package, signing keys and release channel are independent.
 
-**1.0 candidate:** build from source while verification is in progress. Signed downloads and APT distribution are pending.
+**1.0 candidate:** build from source. Signed downloads and APT distribution are pending.
 
 ## Components
 
@@ -66,4 +66,4 @@ See [workspace and release decisions](specs/CONSOLIDATION.md), [producer behavio
 - [Verification matrix](specs/linux-parity/VERIFICATION.md) - real-command evidence required for parity on both architectures.
 - [GitHub Actions rollout](specs/linux-parity/ROLLOUT.md) - staged CI activation, signed releases, APT publishing and recovery.
 
-GitHub Actions and APT publication are deferred until after [agent consolidation](docs/plans/2026-12-12-agent-consolidation.md), verification of the combined build and separate activation approval.
+[CI](.github/workflows/ci.yml) builds native amd64 and arm64 packages. CI artifacts use a rehearsal key until release signing is configured. Use the [release runbook](docs/RELEASE.md) for publication and APT setup.
