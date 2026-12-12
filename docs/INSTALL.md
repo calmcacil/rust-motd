@@ -1,6 +1,6 @@
 # Install rust-motd on Linux
 
-[Release v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) includes standalone binaries and Debian packages with signed checksum manifests. The APT repository is pending.
+Use the [APT repository](#apt-repository) on Debian and Ubuntu. [Release v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) also includes standalone binaries and Debian packages with signed checksum manifests.
 
 Use `amd64` for x86_64 or `arm64` for aarch64. Install the system CA bundle for HTTPS, including any local CA you rely on. Install time zone data if you need local calendar rules.
 
@@ -91,7 +91,14 @@ Run `./install-deb.sh 1.0.0` with the desired unprefixed version. It verifies th
 
 ## APT repository
 
-After APT activation, fetch `rust-motd-archive-keyring.gpg` from `https://calmcacil.github.io/rust-motd/` into a private directory. Use `gpg --show-keys --fingerprint rust-motd-archive-keyring.gpg` and require exactly one primary key matching the independently published 40-hex **APT** fingerprint. The colocated `signing-key-fingerprint.txt` alone is insufficient. Then, after the collision checks above:
+The **APT primary key fingerprint** is `EB306EC40095F81EBE18031BE448CD5AD14FA004`. Confirm it through a trusted channel independent of the APT site. From a new private directory, download and inspect the keyring:
+
+```sh
+curl -fsS https://calmcacil.github.io/rust-motd/rust-motd-archive-keyring.gpg -o rust-motd-archive-keyring.gpg
+gpg --show-keys --fingerprint rust-motd-archive-keyring.gpg
+```
+
+Stop unless there is exactly one primary key and its fingerprint matches. The signing subkey has a different fingerprint. After the collision checks above, run as root:
 
 ```sh
 install -Dm644 rust-motd-archive-keyring.gpg /etc/apt/keyrings/rust-motd-archive-keyring.gpg

@@ -2,7 +2,7 @@
 
 `rust-motd` is a native Linux login report for amd64 and arm64. It uses the `motd` command, JSON settings and report format of `go-motd`. The Rust package, signing keys and release channel are independent.
 
-[Download v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) or follow the [installation guide](docs/INSTALL.md) to verify and install the signed binaries and Debian packages. The APT repository is pending.
+Install from the [signed APT repository](docs/INSTALL.md#apt-repository) on Debian and Ubuntu, or [verify and install](docs/INSTALL.md#verify-a-release) the [v1.0.0 downloads](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0).
 
 ## Components
 
