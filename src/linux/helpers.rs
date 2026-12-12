@@ -1,8 +1,11 @@
+use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 use rustix::process::{
-    Pid, Signal, getpid, getppid, kill_process_group, set_parent_process_death_signal,
+    Pid, PidfdFlags, Signal, getpid, getppid, kill_process_group, pidfd_open,
+    set_parent_process_death_signal,
 };
 use std::io::{self, ErrorKind, Read};
+use std::os::fd::AsFd;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
@@ -82,13 +85,10 @@ fn capture(child: &mut Child, deadline: Instant) -> io::Result<(ExitStatus, Vec<
     fcntl_setfl(&stdout, fcntl_getfl(&stdout)? | OFlags::NONBLOCK)?;
     let mut output = Vec::new();
     let mut buffer = [0; 16384];
-    while Instant::now() < deadline {
+    loop {
+        remaining(deadline)?;
         match stdout.read(&mut buffer) {
-            Ok(0) => {
-                if let Some(status) = child.try_wait()? {
-                    return Ok((status, output));
-                }
-            }
+            Ok(0) => break,
             Ok(n) => {
                 if output.len() + n > LIMIT {
                     return Err(io::Error::new(
@@ -97,16 +97,46 @@ fn capture(child: &mut Child, deadline: Instant) -> io::Result<(ExitStatus, Vec<
                     ));
                 }
                 output.extend_from_slice(&buffer[..n]);
-                continue;
             }
             Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-            Err(e) if e.kind() == ErrorKind::WouldBlock => {}
+            Err(e) if e.kind() == ErrorKind::WouldBlock => wait_readable(&stdout, deadline)?,
             Err(e) => return Err(e),
         }
-        std::thread::sleep(Duration::from_millis(2));
     }
-    Err(io::Error::new(
-        ErrorKind::TimedOut,
-        "timed out after 2 seconds",
-    ))
+    // A helper can close stdout long before it exits. Keep the same deadline for both.
+    if let Some(status) = child.try_wait()? {
+        return Ok((status, output));
+    }
+    let pidfd = pidfd_open(Pid::from_child(child), PidfdFlags::empty()).ok();
+    loop {
+        if let Some(fd) = &pidfd {
+            wait_readable(fd, deadline)?;
+        } else {
+            // Older kernels and some sandboxes do not support pidfds.
+            std::thread::sleep(remaining(deadline)?.min(Duration::from_millis(2)));
+        }
+        if let Some(status) = child.try_wait()? {
+            return Ok((status, output));
+        }
+    }
+}
+
+fn remaining(deadline: Instant) -> io::Result<Duration> {
+    deadline
+        .checked_duration_since(Instant::now())
+        .ok_or_else(|| io::Error::new(ErrorKind::TimedOut, "timed out after 2 seconds"))
+}
+
+fn wait_readable(fd: &impl AsFd, deadline: Instant) -> io::Result<()> {
+    let mut fds = [PollFd::new(fd, PollFlags::IN)];
+    loop {
+        let timeout = remaining(deadline)?
+            .try_into()
+            .expect("bounded by two seconds");
+        match poll(&mut fds, Some(&timeout)) {
+            Ok(0) | Err(rustix::io::Errno::INTR) => continue,
+            Ok(_) => return Ok(()),
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
