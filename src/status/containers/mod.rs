@@ -13,6 +13,11 @@ use std::time::Duration;
 
 const BODY_LIMIT: u64 = 1024 * 1024;
 
+pub struct Observation {
+    pub summary: ContainerSummary,
+    pub bandwidth: Option<TrafficHistory>,
+}
+
 struct Agent<'a> {
     path: &'a str,
     max_age: SignedDuration,
@@ -34,7 +39,7 @@ impl<'a> Agent<'a> {
         Ok(Self { path, max_age })
     }
 
-    fn request(&self) -> Result<ContainerSummary, String> {
+    fn request(&self, bandwidth: bool) -> Result<Observation, String> {
         let client = Client::builder()
             .unix_socket(self.path)
             .http1_only()
@@ -45,8 +50,11 @@ impl<'a> Agent<'a> {
             .tls_built_in_root_certs(false)
             .build()
             .map_err(|_| "cannot initialize container status client")?;
-        let response = client
-            .get("http://motd-status-agent/v1/status")
+        let mut request = client.get("http://motd-status-agent/v1/status");
+        if bandwidth {
+            request = request.header("X-Motd-Bandwidth", "1");
+        }
+        let response = request
             .header(header::ACCEPT, "application/json")
             .header(header::CONNECTION, "close")
             // A request deadline also covers the body across successive reads.
@@ -85,8 +93,8 @@ impl<'a> Agent<'a> {
     }
 }
 
-pub fn fetch(settings: &AgentSettings) -> Result<ContainerSummary, String> {
-    Agent::resolve(settings)?.request()
+pub fn fetch(settings: &AgentSettings, bandwidth: bool) -> Result<Observation, String> {
+    Agent::resolve(settings)?.request(bandwidth)
 }
 
 pub fn check(settings: &AgentSettings) -> Option<Issue> {
@@ -112,7 +120,7 @@ pub fn check(settings: &AgentSettings) -> Option<Issue> {
         Ok(meta) if !meta.file_type().is_socket() => {
             error("container status path is not a Unix socket")
         }
-        Ok(_) if agent.request().is_err() => {
+        Ok(_) if agent.request(false).is_err() => {
             error("container status socket exists but did not return a valid current status")
         }
         Ok(_) => None,

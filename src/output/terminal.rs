@@ -42,24 +42,32 @@ impl Terminal<'_> {
     }
 }
 
-pub fn header(out: &mut dyn Write, color: bool, header: &Header) -> io::Result<()> {
+pub fn header(
+    out: &mut dyn Write,
+    color: bool,
+    host: &str,
+    header: HeaderSettings,
+) -> io::Result<()> {
+    if matches!(header.style, HeaderStyle::None) {
+        return Ok(());
+    }
     writeln!(out)?;
     let mut term = Terminal { out, color };
-    if let Some(banner) = header.figlet.as_deref().filter(|s| !s.is_empty()) {
+    if matches!(header.style, HeaderStyle::Figlet)
+        && let Some(banner) = super::figlet::render(host, header.font)
+    {
+        term.color &= header.rainbow;
         let rainbow = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA];
-        for (line, style) in banner.lines().zip(rainbow.into_iter().cycle()) {
+        for (line, style) in banner.trim_end().lines().zip(rainbow.into_iter().cycle()) {
             term.line(style, clean(line))?;
         }
         return Ok(());
     }
 
-    let host = clean(&header.hostname);
-    let host = match host.split_once('.') {
-        Some((short, _)) if !short.is_empty() => short,
-        _ if host.is_empty() => "localhost",
-        _ => &host,
-    };
     let text = format!("Connected to: {host}");
+    if matches!(header.style, HeaderStyle::Plain) {
+        return term.line(BOLD_CYAN, text);
+    }
     let width = (text.len() + 5).max(40);
     let rule = "═".repeat(width - 2);
     let padding = " ".repeat(width - 4 - text.width());

@@ -18,7 +18,21 @@ bin/motd -h
 
 Without `-no-config`, the first existing file wins: `~/.config/motd/config.json`, then `/opt/motd/config.json`. Both are optional. Run `bin/motd check-config` to inspect settings or `bin/motd configure -config PATH` to edit a specific file. See [the sample](config.json.sample) and [YAML migration](MIGRATE_v2.md).
 
-Use `-services plex,jellyfin,sonarr,radarr,seerr` to select media families. Use HTTPS outside loopback and install your CA certificates in the system trust store. `-d` writes diagnostics to stderr. Set `NO_COLOR=1` or pass `-no-color` to suppress ANSI styling. The optional `figlet`, `who` and `vnstat` helpers are resolved only in system directories.
+Use `-services plex,jellyfin,sonarr,radarr,seerr` to select media families. Use HTTPS outside loopback and install your CA certificates in the system trust store. `-d` writes diagnostics to stderr. Set `NO_COLOR=1` or pass `-no-color` to suppress ANSI styling.
+
+## Terminal settings
+
+The hostname banner uses embedded [FIGlet fonts](assets/figlet/README.md). These are the defaults:
+
+```json
+{
+  "header": { "style": "figlet", "font": "standard", "rainbow": true }
+}
+```
+
+Choose `standard`, `small`, `slant` or `big`. Set `rainbow` to `false` for an uncolored banner, or change `style` to `box`, `plain` or `none`. Omit `header` if Go also reads the file.
+
+The CLI counts distinct logged-in users through logind over D-Bus. With `system.container_status` configured, the same Unix socket request also asks the [Rust agent](https://github.com/calmcacil/rust-motd-agent) for monthly vnStat counters. `system.network.interface` selects the interface. If these sources are unavailable, the CLI tries local `who` or `vnstat` in system directories. JSON reports skip these terminal-only lookups.
 
 ## Build static binaries
 

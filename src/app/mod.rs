@@ -163,17 +163,31 @@ fn report(out: &mut dyn Write, opts: Options) -> io::Result<ExitCode> {
     };
     let jobs = media::plan(&settings, &selection, opts.debug);
     let system = &settings.system;
-    let terminal = if opts.json {
+    let notice = if opts.json {
         None
     } else {
-        output::header(out, color, &linux::header(opts.debug))?;
+        output::header(
+            out,
+            color,
+            &linux::hostname(),
+            settings.header.unwrap_or_default(),
+        )?;
         out.flush()?;
-        let notice = if BUILD.distribution == Distribution::Standalone {
-            update::notice()
-        } else {
-            None
-        };
-        Some((notice, linux::collect(system, opts.debug)))
+        update::notice()
+    };
+    let observation = system.container_status.as_ref().and_then(|cfg| {
+        containers::fetch(cfg, !opts.json)
+            .inspect_err(|reason| {
+                debug(
+                    opts.debug,
+                    format_args!("Container status unavailable: {reason}"),
+                )
+            })
+            .ok()
+    });
+    let (containers, bandwidth) = match observation {
+        Some(status) => (Some(status.summary), status.bandwidth),
+        None => (None, None),
     };
     let mut report = Report {
         tank_mount: system.tank_mount.clone(),
@@ -188,16 +202,7 @@ fn report(out: &mut dyn Write, opts: Options) -> io::Result<ExitCode> {
                 DriveReport::Unavailable
             })
         }),
-        containers: system.container_status.as_ref().and_then(|cfg| {
-            containers::fetch(cfg)
-                .inspect_err(|reason| {
-                    debug(
-                        opts.debug,
-                        format_args!("Container status unavailable: {reason}"),
-                    );
-                })
-                .ok()
-        }),
+        containers,
         media: Vec::new(),
     };
     if matches!(report.drive_health, Some(DriveReport::Stale { .. })) {
@@ -206,7 +211,8 @@ fn report(out: &mut dyn Write, opts: Options) -> io::Result<ExitCode> {
             "drive health stale: snapshot is older than 36 hours",
         );
     }
-    if let Some((notice, facts)) = terminal {
+    if !opts.json {
+        let facts = linux::collect(system, bandwidth, opts.debug);
         output::system(out, color, notice.as_deref(), &facts, &report)?;
         if !jobs.is_empty() {
             output::media_heading(out, color)?;

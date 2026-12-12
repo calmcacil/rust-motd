@@ -71,8 +71,8 @@ pub(super) fn decode(
     body: &[u8],
     received: Timestamp,
     max_age: SignedDuration,
-) -> Result<ContainerSummary, &'static str> {
-    let document: Value =
+) -> Result<super::Observation, &'static str> {
+    let mut document: Value =
         serde_json::from_slice(body).map_err(|_| "invalid container status JSON")?;
     if document["protocol_version"].as_u64() != Some(1) {
         return Err("unsupported container status protocol version");
@@ -108,13 +108,19 @@ pub(super) fn decode(
     } else {
         format!("{online} of {total} online")
     };
-    Ok(ContainerSummary {
+    let summary = ContainerSummary {
         protocol_version: 1,
         observed_at: observed.to_string(),
         online,
         total,
         status,
         workloads,
+    };
+    Ok(super::Observation {
+        summary,
+        bandwidth: document
+            .get_mut("bandwidth")
+            .and_then(|v| serde_json::from_value(v.take()).ok()),
     })
 }
 

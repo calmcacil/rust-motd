@@ -17,7 +17,6 @@ const LIMIT: usize = 10 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(super) enum Helper {
-    Figlet,
     Vnstat,
     Who,
 }
@@ -27,7 +26,6 @@ pub(super) struct TrustedPath(PathBuf);
 impl Helper {
     pub(super) fn resolve(self) -> io::Result<TrustedPath> {
         let name = match self {
-            Self::Figlet => "figlet",
             Self::Vnstat => "vnstat",
             Self::Who => "who",
         };

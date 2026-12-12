@@ -1,3 +1,4 @@
+mod figlet;
 mod json;
 mod terminal;
 

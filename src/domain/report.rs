@@ -21,10 +21,6 @@ pub struct Bandwidth {
     pub tx: u64,
     pub factor: f64,
 }
-pub struct Header {
-    pub hostname: String,
-    pub figlet: Option<String>,
-}
 
 #[derive(Serialize)]
 pub struct ContainerSummary {

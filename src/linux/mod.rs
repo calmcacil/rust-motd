@@ -1,46 +1,25 @@
 mod bandwidth;
 mod helpers;
+mod sessions;
 
-use crate::domain::{Header, HostFacts, SystemSettings, Usage};
+use crate::domain::{HostFacts, SystemSettings, TrafficHistory, Usage};
 use crate::io::{clean, debug};
 pub use bandwidth::default_interface;
-use helpers::Helper;
-use std::collections::HashSet;
 use std::fs;
 use std::io::{self, ErrorKind};
 
-pub fn header(diagnostics: bool) -> Header {
+pub fn hostname() -> String {
     let uname = rustix::system::uname();
     let name = uname.nodename().to_string_lossy();
     let short = match name.split_once('.') {
         Some((label, _)) if !label.is_empty() => label,
         _ => &name,
     };
-    let short = if short.is_empty() { "localhost" } else { short };
-    let safe = !short.starts_with('-')
-        && short
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-');
-    let figlet = if safe {
-        Helper::Figlet
-            .resolve()
-            .and_then(|path| helpers::run(&path, &[short]))
-            .inspect_err(|e| debug(diagnostics, format_args!("figlet: {e}")))
-            .ok()
-            .and_then(|output| String::from_utf8(output).ok())
-            .map(|mut text| {
-                text.truncate(text.trim_end_matches([' ', '\t', '\r', '\n']).len());
-                text
-            })
-            .filter(|text| !text.is_empty() && !text.chars().any(|c| c.is_control() && c != '\n'))
-    } else {
-        None
-    };
     let mut hostname = clean(short);
     if hostname.is_empty() {
         hostname = "localhost".into();
     }
-    Header { hostname, figlet }
+    hostname
 }
 
 pub fn reboot_required(diagnostics: bool) -> bool {
@@ -62,7 +41,11 @@ pub fn reboot_required(diagnostics: bool) -> bool {
     false
 }
 
-pub fn collect(system: &SystemSettings, diagnostics: bool) -> HostFacts {
+pub fn collect(
+    system: &SystemSettings,
+    traffic: Option<TrafficHistory>,
+    diagnostics: bool,
+) -> HostFacts {
     let os = probe("/etc/os-release", diagnostics, |data| {
         let value = data
             .lines()
@@ -82,13 +65,11 @@ pub fn collect(system: &SystemSettings, diagnostics: bool) -> HostFacts {
     })
     .unwrap_or_default();
     let memory = probe("/proc/meminfo", diagnostics, memory);
-    let bandwidth = bandwidth::collect(&system.network.interface, diagnostics);
+    let bandwidth = bandwidth::collect(&system.network.interface, traffic, diagnostics);
     let processes = processes()
         .inspect_err(|e| debug(diagnostics, format_args!("Processes: {e}")))
         .ok();
-    let users = users()
-        .inspect_err(|e| debug(diagnostics, format_args!("who: {e}")))
-        .ok();
+    let users = sessions::count(diagnostics);
     let mut disks = Vec::new();
     for path in ["/", &system.tank_mount] {
         if path.is_empty() {
@@ -163,18 +144,6 @@ fn processes() -> io::Result<usize> {
         }
     }
     Ok(count)
-}
-
-fn users() -> io::Result<usize> {
-    let output = helpers::run(&Helper::Who.resolve()?, &[])?;
-    let names: HashSet<_> = output
-        .split(|&b| b == b'\n')
-        .filter_map(|line| {
-            line.split(u8::is_ascii_whitespace)
-                .find(|word| !word.is_empty())
-        })
-        .collect();
-    Ok(names.len())
 }
 
 fn disk(path: &str) -> Option<Usage> {

@@ -38,8 +38,46 @@ pub type ServiceSelection = Vec<ServiceKind>;
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub header: Option<HeaderSettings>,
     pub services: BTreeMap<ServiceKind, Option<Vec<ServiceEntry>>>,
     pub system: SystemSettings,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeaderStyle {
+    Figlet,
+    Box,
+    Plain,
+    None,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeaderFont {
+    Standard,
+    Small,
+    Slant,
+    Big,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HeaderSettings {
+    pub style: HeaderStyle,
+    pub font: HeaderFont,
+    pub rainbow: bool,
+}
+
+impl Default for HeaderSettings {
+    fn default() -> Self {
+        Self {
+            style: HeaderStyle::Figlet,
+            font: HeaderFont::Standard,
+            rainbow: true,
+        }
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]

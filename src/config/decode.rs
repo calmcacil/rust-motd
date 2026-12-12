@@ -166,6 +166,21 @@ pub(super) fn decode(data: &[u8]) -> Result<Settings, String> {
     let mut settings = Settings::default();
     for (key, value) in fields {
         match folded(&key).as_str() {
+            "header" if matches!(value, Value::Null) => settings.header = None,
+            "header" => {
+                let header = settings.header.get_or_insert_default();
+                for (field, value) in value.fields("header", "object")? {
+                    match folded(&field).as_str() {
+                        "style" => header.style = header_choice(value, "style")?,
+                        "font" => header.font = header_choice(value, "font")?,
+                        "rainbow" => match value {
+                            Value::Bool(enabled) => header.rainbow = enabled,
+                            _ => return Err("header.rainbow must be a boolean".into()),
+                        },
+                        _ => return Err(unknown(&field)),
+                    }
+                }
+            }
             "system" => system(&mut settings.system, value)?,
             "services" => {
                 for (family, items) in value.fields("services", "object")? {
@@ -192,6 +207,14 @@ pub(super) fn decode(data: &[u8]) -> Result<Settings, String> {
         }
     }
     Ok(settings)
+}
+
+fn header_choice<T: serde::de::DeserializeOwned>(value: Value, key: &str) -> Result<T, String> {
+    let Value::Text(text) = value else {
+        return Err(format!("header.{key} must be a string"));
+    };
+    serde_json::from_value(serde_json::Value::String(text))
+        .map_err(|e| format!("header.{key}: {}", clean(&e.to_string())))
 }
 
 fn system(system: &mut SystemSettings, input: Value) -> Result<(), String> {

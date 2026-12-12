@@ -1,7 +1,9 @@
 mod config;
 mod report;
+mod traffic;
 pub use config::*;
 pub use report::*;
+pub use traffic::TrafficHistory;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Distribution {
