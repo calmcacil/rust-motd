@@ -102,6 +102,8 @@ apt-cache policy rust-motd rust-motd-agent rust-motd-drive-health
 
 Confirm the authenticated origin and candidate, then `apt-get --no-remove install rust-motd`. APT leaves any standalone CLI in place. The CLI only suggests the optional producers. Neither `install.sh` nor `install-deb.sh` installs them.
 
+If a locally built candidate already has the published version, a normal install can leave the local binary in place. Save the local package for rollback. Once `apt-cache policy` shows the authenticated repository for that exact version, explicitly reinstall each selected package, for example `apt-get --no-remove --reinstall install rust-motd=1.0.0-1`. Compare the installed executable with the one extracted from the verified release package. Reinstalling an active packaged agent can restart it; check its socket before proceeding to another component.
+
 For workload status select `apt-get --no-remove install rust-motd-agent`. For daily drive snapshots select `apt-get --no-remove install rust-motd-drive-health`. Neither package requires the CLI or the other producer. Follow [producer preflight, activation and recovery](agent/INSTALL.md) before changing ownership. Installation alone does not initialize services. Verify `systemctl cat` and effective paths before activation. Use APT to upgrade, downgrade or remove each package independently; `motd self-update` only replaces a standalone CLI.
 
 ## Roll back
