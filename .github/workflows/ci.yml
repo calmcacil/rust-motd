@@ -37,6 +37,7 @@ jobs:
           [[ $TITLE =~ $pattern ]] || { echo '::error::Expected a conventional PR title'; exit 1; }
       - name: Locked Rust checks
         run: |
+          rustup component add rustfmt clippy
           cargo metadata --locked --format-version 1 >/dev/null
           mise run format-check
           mise run lint
