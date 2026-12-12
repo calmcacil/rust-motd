@@ -1,6 +1,6 @@
 # Linux release operations
 
-The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The [APT workflow](../.github/workflows/apt-pages.yml) refreshes the signed repository after publication and every Monday at 04:23 UTC. Dispatch it manually on `main` for recovery.
+The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. After `Upload`, watch the APT jobs in the same `Publish Release` run. If APT fails, the GitHub release is already public. Fix the failure and dispatch the [APT workflow](../.github/workflows/apt-pages.yml) on `main` to rebuild the indexes. It also refreshes every Monday at 04:23 UTC.
 
 One workspace version, release PR, changelog and tag cover every component. The updater remains CLI-only. A release needs two decisions:
 
