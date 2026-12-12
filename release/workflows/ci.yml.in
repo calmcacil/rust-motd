@@ -82,6 +82,9 @@ jobs:
         run: |
           TAG=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
           export TAG
+          if [[ ! -e release/public.pem && ! -L release/public.pem ]]; then
+            cp release/ci-only.pub release/public.pem
+          fi
           release/native-build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

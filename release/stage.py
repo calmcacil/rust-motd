@@ -34,6 +34,7 @@ def build(arch):
     require(os.environ.setdefault("SOURCE_DATE_EPOCH", epoch) == epoch, "incorrect source epoch")
     version = os.environ["TAG"][1:]
     directory = Path("dist")
+    subprocess.run(["rustup", "target", "add", TARGETS[arch]], check=True)
     directory.mkdir()
     subprocess.run(["tools/build-arch", version, arch, directory], check=True)
     exact(directory, names(version, arch))
