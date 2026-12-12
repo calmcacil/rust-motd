@@ -4,7 +4,7 @@ The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. Th
 
 One workspace version, release PR, changelog and tag cover every component. The updater remains CLI-only. A release needs two decisions:
 
-1. **Approve the release PR.** Check the version, changelog, manifest and Cargo files. `calmcacil` must approve the exact head before merge. After merge, successful main CI triggers tagging and both native builds.
+1. **Approve the release PR.** Check the version, changelog, manifest and Cargo files. `calmcacil` must approve the exact head before merge. After main CI passes, the publisher checks that the merged tree matches the approved tree before tagging and starting both native builds.
 2. **Approve `release-sign` to sign and publish.** Check the tag, commit and build summaries in the Publish Release run. This approval authorizes signing and automatic publication after verification. The upload job never receives the signing key.
 
 | Manifest | Authenticated payloads |
