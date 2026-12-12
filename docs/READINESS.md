@@ -26,6 +26,10 @@ Rootless Debian 13 and Ubuntu 24.04 containers with runtime prerequisites instal
 
 In a Debian systemd container, only agent upgrades and downgrades restarted the active agent. The socket was reachable on the next one-second retry. The enabled service survived a container restart; a disabled service stayed inactive through both package changes. A failed cutover with missing configuration was recovered by restoring the saved standalone Go agent, unit, configuration and tmpfiles rule. All four hashes matched and the reader saw the original stopped workload. No physical devices were used.
 
+## Physical drive observation, 2026-12-12
+
+One authorized native amd64 run of the verified `bc640a1` Rust collector read the existing ATA and NVMe inventory with smartctl 7.4. A transient systemd unit mapped the output directory to private storage, verified by device and inode before collection. All configured drives passed identity and health checks. The root-owned 0644 v1 snapshot matched the last scheduled Go v0.4.1 snapshot except for `observed_at`. The live snapshot, inventory, collector and timer were unchanged. No sleeping or unhealthy drives were observed.
+
 ## Evidence by gate
 
 The rows below cover every original product ID and verification gate. “Prior” means the full row still needs a combined rerun. “Partial” means the named commands or cases ran on the combined source but do not close the entire gate. The matrices define the remaining cases; a successful build never substitutes for a native observation.
@@ -60,8 +64,8 @@ The rows below cover every original product ID and verification gate. “Prior�
 | V05 | P09 | Partial: empty, standalone and stopped units. Need managed pods, ignores and duplicate discovery. |
 | V06 | P10-P11 | Partial: healthy, unchecked, starting, unhealthy and stopped. Need live managed pods, helper transitions and failures. |
 | V07 | P12-P14 | Partial: real `GET /v1/status` with and without traffic. On arm64 rejected POST, wrong route, query, HTTP/1.0 and request body. 8192 bytes accepted, 8193 rejected, next request succeeded. Need admission, incomplete reads, response size, deadline and disconnect cases. |
-| V08 | P15-P17 | Partial: inactive install, isolated missing ATA/NVMe inventory. Need hardware identity and complete invalid cases. |
-| V09 | P18-P20 | Blocked: no authorized physical device evidence. No real disks exposed to the rehearsal. |
+| V08 | P15-P17 | Partial: inactive install, isolated missing devices and verified physical ATA/NVMe identities on amd64. Need remaining invalid inventory and identity cases. |
+| V09 | P18-P20 | Partial: healthy physical ATA and NVMe verdicts matched Go. Need standby, unsupported version, timeout, all-unknown and recorded warning/failure evidence. |
 | V10 | P15, P20-P21 | Partial: root one-shot, 0644 snapshot and explicit timer. Need missed-day, overlap and interrupted publication observations. |
 | V11 | P13-P14, P21-P22 | Partial: Go and Rust clients consumed both producers, including mixed state and absent data. Repeat boundaries and all combinations on both targets. |
 | V12 | P23-P24 | Partial: live amd64 status switch, isolated failed cutover and exact standalone agent restoration, package operations and repeated arm64 uninstall. Need drive-only and combined recovery. |
