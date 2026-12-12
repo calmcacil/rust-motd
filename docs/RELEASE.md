@@ -1,6 +1,6 @@
 # Linux release operations
 
-The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The files under `release/workflows/` and `release/dependabot.yml.in` are inert. Record the workflow inventory and repository Actions switch separately.
+The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The APT template under `release/workflows/` is inert. Record the workflow inventory and repository Actions switch separately.
 
 The [Linux 1.0 acceptance decision](READINESS.md) closes local verification. [CI](../.github/workflows/ci.yml) and [release preparation](../.github/workflows/release.yml) are active. Leave `RELEASE_MODE` unset for rehearsal. One workspace version, release PR, changelog and tag cover every component. The updater remains CLI-only.
 

@@ -43,7 +43,7 @@ Trigger on PRs targeting `main` (including title edits), main pushes, merge grou
 | Dependency review | 10 min | PR only. Inspect dependency changes for moderate or higher severity findings, including lockfile and action changes. Read-only results, no PR write token. |
 | Required | 2 min | Always evaluate all preceding jobs. Only dependency review outside PRs can be skipped. Missing, failed, cancelled or unexpectedly skipped work fails the aggregate. No alternate job may reuse this name. |
 
-After activation use one weekly grouped dependency PR stream per ecosystem for Cargo and action pins; avoid duplicate bots. Apply ordinary CI to these PRs. Never auto-merge trust-root, toolchain or publisher changes.
+[Dependabot](../../.github/dependabot.yml) groups Cargo and GitHub Actions version updates in one weekly PR assigned to `calmcacil`. Renovate ignores this repository's files. Review `mise.toml` tool pins manually. Apply ordinary CI to dependency PRs. Never auto-merge trust-root, toolchain or publisher changes.
 
 ### `release.yml` - Release preparation
 
