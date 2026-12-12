@@ -14,7 +14,12 @@ trap 'rm -f -- "$mise"' EXIT
 curl -fsSL --retry 3 "https://github.com/jdx/mise/releases/download/v2026.10.8/mise-v2026.10.8-linux-$mise_arch" -o "$mise"
 echo "$mise_sha  $mise" | sha256sum -c -
 chmod 755 "$mise"
-docker run --rm --user "$(id -u):$(id -g)" --workdir /work \
+cache_args=()
+if [[ ${CI_CARGO_CACHE:-} == 1 ]]; then
+  mkdir -p .ci-cargo/registry
+  cache_args+=(--mount "type=bind,source=$PWD/.ci-cargo/registry,target=/usr/local/cargo/registry")
+fi
+docker run --rm "${cache_args[@]}" --user "$(id -u):$(id -g)" --workdir /work \
   --mount "type=bind,source=$mise,target=/usr/local/bin/mise,readonly" \
   --mount "type=bind,source=$PWD,target=/work" \
   --mount "type=bind,source=$GITHUB_STEP_SUMMARY,target=/summary" \

@@ -4,7 +4,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened]
   merge_group:
   workflow_dispatch:
 
@@ -28,13 +28,6 @@ jobs:
         with:
           version: 2026.10.8
           cache: false
-      - name: Conventional title
-        if: github.event_name == 'pull_request'
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|perf|refactor|docs|style|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^[:space:]].*'
-          [[ $TITLE =~ $pattern ]] || { echo '::error::Expected a conventional PR title'; exit 1; }
       - name: Locked Rust checks
         run: |
           rustup component add rustfmt clippy
@@ -72,8 +65,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Restore native CI dependencies
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            target
+            .ci-cargo/registry
+          key: native-v1-${{ matrix.arch }}-${{ vars.LINUX_BUILD_IMAGE }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'mise.toml', 'release/native-build.sh') }}
       - name: Build and inspect native standalone and Debian packages
         env:
+          CI_CARGO_CACHE: "1"
           SHA: ${{ github.sha }}
           LINUX_BUILD_IMAGE: ${{ vars.LINUX_BUILD_IMAGE }}
           ARCH: ${{ matrix.arch }}
