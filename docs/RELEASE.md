@@ -1,8 +1,8 @@
 # Linux release operations
 
-The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The files under `release/workflows/` and `release/dependabot.yml.in` are inert. Record the workflow inventory and repository Actions switch separately. Finish [V01-V14](../specs/linux-parity/VERIFICATION.md) on the integrated candidate, including both native architectures, before requesting activation.
+The [rollout contract](../specs/linux-parity/ROLLOUT.md) controls activation. The files under `release/workflows/` and `release/dependabot.yml.in` are inert. Record the workflow inventory and repository Actions switch separately.
 
-**Activation hold:** both [CLI](../specs/linux-parity/VERIFICATION.md) and [producer](../specs/agent/linux-parity/VERIFICATION.md) matrices must close. See [combined readiness](READINESS.md). One workspace version, release PR, changelog and tag cover every component. The two CLI manifests keep their original membership. The updater remains CLI-only.
+The [Linux 1.0 acceptance decision](READINESS.md) closes local verification. Request CI-only approval first and require both native builds before release preparation. One workspace version, release PR, changelog and tag cover every component. The two CLI manifests keep their original membership. The updater remains CLI-only.
 
 | Manifest | Authenticated payloads |
 | --- | --- |

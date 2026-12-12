@@ -6,6 +6,8 @@ The starting points are the pinned [Go workflows](https://github.com/thewildhive
 
 ## Sequence and stop conditions
 
+**Linux 1.0 exception:** the owner [accepted phases 1 and 1a](../../docs/READINESS.md) with the remaining local verification waived. Phase 2 must demonstrate native amd64 and arm64 compilation before phase 3. The separate approvals below still apply.
+
 | Phase | Work and evidence required before advancing |
 | --- | --- |
 | 0. Specification | Markdown only. Confirm the public repository and pinned scope. Wait for explicit spec approval. |

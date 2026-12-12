@@ -1,6 +1,6 @@
 # Combined Linux 1.0 readiness
 
-**Hold activation.** Source and package integration are separate from permission to publish. The [consolidation contract](../specs/CONSOLIDATION.md) records the two pre-merge commits, rights and recovery points. The original [producer observations](agent/IMPLEMENTATION_REPORT.md) and pre-merge CLI results remain historical evidence only.
+**Implementation accepted, 2026-12-12.** The owner accepted `18ce013` for Linux 1.0 and waived the remaining local CLI and producer checks, including controlled benchmarks. The first native amd64 build moves to GitHub Actions alongside arm64. CI activation still needs approval. The [consolidation contract](../specs/CONSOLIDATION.md) records the two pre-merge commits, rights and recovery points. The original [producer observations](agent/IMPLEMENTATION_REPORT.md) and pre-merge CLI results remain historical evidence only.
 
 ## Local rehearsal, 2026-12-12
 
@@ -36,7 +36,7 @@ The owner approved MIT for the consolidated project, including the producer code
 
 ## Evidence by gate
 
-The rows below cover every original product ID and verification gate. “Prior” means the full row still needs a combined rerun. “Partial” means the named commands or cases ran on the combined source but do not close the entire gate. The matrices define the remaining cases; a successful build never substitutes for a native observation.
+The rows preserve the evidence at acceptance. “Prior” means only earlier results exist. “Partial” means only the named cases ran on the combined source. Unobserved local cases were waived, not passed. The waiver does not cover CI builds, signing or public distribution checks.
 
 ### [CLI](../specs/linux-parity/VERIFICATION.md)
 
@@ -78,4 +78,4 @@ The rows below cover every original product ID and verification gate. “Prior�
 
 ## Promotion
 
-Before requesting validation, close both matrices and record controlled warm/cold comparisons, including 8 and 28 workloads and multi-member pods on idle native hosts. Confirm the deliberate empty-array difference from Go v0.4.1. Follow the [release runbook](RELEASE.md) for separate build image, signing identity, App and archive approvals. Keep the old repository usable until approved migration and rollback have succeeded.
+Next, review the pinned build image and request CI-only activation. Require successful native amd64 and arm64 builds before release preparation. Follow the [release runbook](RELEASE.md) for signing, publication and APT approvals. Keep the old repository usable until approved migration and rollback have succeeded.

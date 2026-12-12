@@ -3,7 +3,7 @@
 ## Gates
 
 1. Approve the spec and pinned upstream release before implementation. Keep GitHub Actions inactive: no workflow files in `.github/workflows/` during implementation. Do not create tags, configure repository secrets or publish artifacts at this stage.
-2. Complete [V01-V14](VERIFICATION.md) locally or on approved disposable native hosts. Review the implementation report, source revision, dependency audit, build provenance and verification evidence. Document supported host prerequisites, version checks, installation, reader setup, removal and recovery in `INSTALL.md`.
+2. Review [V01-V14](VERIFICATION.md), the implementation report, source revision, dependency audit and build provenance. The [Linux 1.0 acceptance decision](../../../docs/READINESS.md) waives remaining local cases and moves native amd64 compilation to CI. Document supported host prerequisites, version checks, installation, reader setup, removal and recovery in `INSTALL.md`.
 3. After approval of activation, introduce validation alone. Require a clean run on the reviewed revision before enabling release preparation. Publishing requires separate owner approval and trusted signing material. Use the [shared Linux rollout](../../linux-parity/ROLLOUT.md) for CI, release preparation, publication, separate APT trust and recovery. Both verification matrices apply. Deployment, real host migration and archival require separate approvals.
 
 ## Artifact and trust contract
