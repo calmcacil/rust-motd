@@ -1,6 +1,6 @@
 # Rust MOTD Agent releases
 
-CI and release preparation are active. [Rollout](../../specs/agent/linux-parity/ROLLOUT.md) controls publication. Keep signing secrets out of this checkout. The [Go v0.4.1 baseline](../../specs/agent/linux-parity/BASELINE.md) defines behavior, not publisher trust. Use the [unified release runbook](../RELEASE.md) and [workspace inventory](../../specs/CONSOLIDATION.md).
+The [shared delivery contract](../../specs/linux-parity/ROLLOUT.md) controls publication. Use the [unified release runbook](../RELEASE.md) and [producer lifecycle](../../specs/agent/linux-parity/ROLLOUT.md). The [Go baseline](../../specs/agent/linux-parity/BASELINE.md) records compatibility decisions only. Keep signing secrets out of this checkout.
 
 ## Build evidence
 
@@ -27,10 +27,10 @@ sha256sum "$bin"/motd-{status-agent,drive-health}
 "$bin/motd-status-agent" version
 ```
 
-Stop on any failure. Require native `v1.0.0` and matching workspace version for this revision. The collector has no version command. Review linkage, licenses, advisories, unit semantics and every [verification gate](../../specs/agent/linux-parity/VERIFICATION.md); record blocked evidence explicitly. Transfer both pairs into their original target paths in one clean assembly checkout at the same revision and compare against builder digests. Never give builders signing credentials.
+Stop on any failure. Require native `version` output to match the selected workspace version prefixed with `v`. The collector has no version command. Review linkage, licenses, advisories, unit semantics and every [verification gate](../../specs/agent/linux-parity/VERIFICATION.md); record blocked evidence explicitly. Transfer both pairs into their original target paths in one clean assembly checkout at the same revision and compare against builder digests. Never give builders signing credentials.
 
 ## Local V13 rehearsal
 
 Follow the root runbook twice with independent clean build trees at the same epoch. Run the [standalone verifier](INSTALL.md) on the collector subset and the full verifier on all 22 assets. Compare each packaged producer to the corresponding raw binary and the packaged service to the standalone service with just its executable path changed. Inspect both effective units. Verify the archive and collector signatures before indexing packages.
 
-Check changed bytes, missing or extra assets, a wrong key, a mismatched architecture and a duplicate manifest row re-signed with the disposable key. Resume a partial local draft, then confirm a conflicting draft remains untouched. Preserve evidence privately and discard rehearsal keys. No historical Rust agent releases exist. For pre-consolidation source recovery, use the original `b80f0d6` checkout and its own instructions and verification policy.
+Check changed bytes, missing or extra assets, a wrong key, a mismatched architecture and a duplicate manifest row re-signed with the disposable key. Resume a partial local draft, then confirm a conflicting draft remains untouched. Preserve evidence privately and discard rehearsal keys. There were no independent Rust agent releases before consolidation. For pre-consolidation source recovery, use the original `b80f0d6` checkout and its own instructions and verification policy.

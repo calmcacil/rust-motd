@@ -1,4 +1,8 @@
-# Combined Linux 1.0 readiness
+# Linux 1.0.x acceptance and release evidence
+
+**Stable and deployed.** The owner confirmed the fleet migration is complete. The [core specification](../specs/CONSOLIDATION.md) describes the deployed product. [Promotion](#promotion) records the public releases, APT verification and the subsequent workflow correction. Host details stay private.
+
+## Historical acceptance
 
 **Implementation accepted, 2026-12-12.** The owner accepted `18ce013` for Linux 1.0 and waived the remaining local CLI and producer checks, including controlled benchmarks. The [consolidation contract](../specs/CONSOLIDATION.md) records the two pre-merge commits, rights and recovery points. The original [producer observations](agent/IMPLEMENTATION_REPORT.md) and pre-merge CLI results remain historical evidence only.
 
@@ -18,7 +22,7 @@ Two authorized Debian 13 migrations replaced the Go CLI with local packages and 
 
 Two detached checkouts built the 1.0.0 payloads in opposite architecture orders at epoch `1797074876` on arm64. All 22 signed files matched. A resumed two-file draft matched the full set. The signed local APT snapshot had three packages per architecture. In disposable native arm64 Debian 13 and Ubuntu 24.04, switching Go to Rust and back restored the original Go executable and preserved configuration and shell resolution. A separate [same-version reinstall](INSTALL.md#apt-repository) fetched the authenticated candidate instead of retaining the local build. Alpine ran the standalone commands. No GitHub release or public APT deployment was made.
 
-GitHub preflight found zero workflows and releases. Actions was enabled with read-only defaults, all actions allowed and no repository variables or environments. All nine action tags resolved to their pinned commits. The native staging command ran on the arm64 host with a CI-only public key; the approved image and hosted runners remain unverified.
+GitHub preflight found zero workflows and releases. Actions was enabled with read-only defaults, all actions allowed and no repository variables or environments. All nine action tags resolved to their pinned commits. The native staging command ran on the arm64 host with a CI-only public key. The approved image and hosted runners were verified later during promotion.
 
 ## Native amd64 package rehearsal, 2026-12-12
 
@@ -36,7 +40,7 @@ The owner approved MIT for the consolidated project, including the producer code
 
 ## Evidence by gate
 
-The rows preserve the evidence at acceptance. “Prior” means only earlier results exist. “Partial” means only the named cases ran on the combined source. Unobserved local cases were waived, not passed. The waiver does not cover CI builds, signing or public distribution checks.
+These tables preserve the assessment at acceptance. “Prior” means only earlier results existed. “Partial” means only the named cases ran on the combined source. “Need” and “repeat” describe gaps at that time, not pending release conditions. Unobserved local cases were waived, not passed. The waiver did not cover CI builds, signing or public distribution checks.
 
 ### [CLI](../specs/linux-parity/VERIFICATION.md)
 
@@ -78,8 +82,18 @@ The rows preserve the evidence at acceptance. “Prior” means only earlier res
 
 ## Promotion
 
+### 1.0.0
+
 The [initial APT deployment](https://github.com/calmcacil/rust-motd/actions/runs/48987871176) published six packages. Isolated Debian clients authenticated `stable/main` and selected `1.0.0-1` for each package. All six downloads matched the signed release. Installing the CLI alone and running `motd -v` returned `v1.0.0` on native arm64 and on amd64 via Debian multiarch and QEMU.
 
 The [first refresh](https://github.com/calmcacil/rust-motd/actions/runs/48988765151) authenticated all six packages against the release and previous signed inventory. Both public signatures and all four index hashes verified. The validity window advanced and the package lists were byte-identical on both architectures.
 
 Native amd64 and arm64 builds passed on PR #9, the `4184651` merge and manual dispatch. The [release workflow](https://github.com/calmcacil/rust-motd/actions/runs/48985427569) published [v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) from `9984f25` after rehearsal and approval of PR #15. All 22 public assets and three signatures verified. Standalone update lookup reported 1.0.0 on native arm64 and emulated amd64.
+
+### 1.0.1
+
+[PR #14](https://github.com/calmcacil/rust-motd/pull/14) updated nix, Jiff, sha2 and two pinned Actions. The CLI used the updated local-date API and rendered monthly vnStat counters. [PR #16](https://github.com/calmcacil/rust-motd/pull/16) exercised protected merging. [PR #17](https://github.com/calmcacil/rust-motd/pull/17) established owner review of the exact release PR head followed by approval to sign and publish.
+
+The owner approved [release PR #18](https://github.com/calmcacil/rust-motd/pull/18) before merge. [Publication](https://github.com/calmcacil/rust-motd/actions/runs/48992763848) released [v1.0.1](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.1) from `34f147998c223895d5763fdc5c62490039137d91` on 2026-12-12. The downstream APT trigger did not fire. [Manual APT recovery](https://github.com/calmcacil/rust-motd/actions/runs/48993714213) authenticated 12 packages across both releases. Both public OpenPGP signatures, all four index hashes and the package hashes matched. Debian selected `1.0.1-1` for all three packages on both architectures and retained `1.0.0-1`.
+
+[PR #19](https://github.com/calmcacil/rust-motd/pull/19) then replaced the missed trigger with a direct call after `Upload`. The collector was checked against the real publisher and recovery runs. The first live automatic handoff belongs to the next approved release; the 1.0.1 recovery was manual.

@@ -1,18 +1,33 @@
-# Linux 1.0 delivery and recovery
+# Producer installation, upgrades and recovery
 
-## Gates
+The [shared delivery contract](../../linux-parity/ROLLOUT.md#asset-inventory) covers both producers. They have no separate release, key or updater. Choose either or both; the CLI and the other producer can remain at a different compatible version. Use the [operator instructions](../../../docs/agent/INSTALL.md) for commands and [P01-P24](PRODUCT.md) for behavior.
 
-1. Approve the spec and pinned upstream release before implementation. Keep GitHub Actions inactive: no workflow files in `.github/workflows/` during implementation. Do not create tags, configure repository secrets or publish artifacts at this stage.
-2. Review [V01-V14](VERIFICATION.md), the implementation report, source revision, dependency audit and build provenance. The [Linux 1.0 acceptance decision](../../../docs/READINESS.md) waives remaining local cases and moves native amd64 compilation to CI. Document supported host prerequisites, version checks, installation, reader setup, removal and recovery in `INSTALL.md`.
-3. After approval of activation, introduce validation alone. Require a clean run on the reviewed revision before enabling release preparation. Publishing requires separate owner approval and trusted signing material. Use the [shared Linux rollout](../../linux-parity/ROLLOUT.md) for CI, release preparation, publication, separate APT trust and recovery. Both verification matrices apply. Deployment, real host migration and archival require separate approvals.
+## What installation changes
 
-## Artifact and trust contract
+| Component | Package contents and dependencies | Explicit activation |
+| --- | --- | --- |
+| `rust-motd-agent` | `/usr/bin/motd-status-agent`, instructions and copyright. Depends on systemd, dbus-user-session, podman, curl and util-linux. Suggests vnstat. | Choose one non-root workload owner and an existing reader group. Run the agent's `install` as root. It generates the host-specific system service, tmpfiles rule and private owner configuration. Grant readers membership separately. |
+| `rust-motd-drive-health` | `/usr/bin/motd-drive-health`, vendor service and timer under `/usr/lib/systemd/system`, instructions and copyright. Depends on systemd. Suggests smartmontools 7.3 or later because installation can introduce another polling service. | Confirm one polling owner, provision smartctl and a trusted inventory, then enable the timer. A manual service start is a real collection. |
 
-The [combined inventory](../../CONSOLIDATION.md) binds both standalone producer pairs, standalone service and timer, and four producer packages in `collector-checksums.txt` with a raw Ed25519 signature. Verify the unified publisher fingerprint independently. Do not inherit trust from Go. Install packages independently, keep activation explicit and retain operator state on package removal. Explicit agent `uninstall` remains a separate destructive operation. See [operator instructions](../../../docs/agent/INSTALL.md).
+Fresh package installs activate neither producer. CLI `system.container_status` and `system.drive_health` control reading only. Before enabling reports, check the socket as an intended reader and verify an actual snapshot's ownership, timestamp and rows. A valid workload list can be empty. A successful collector exit can contain unknown verdicts.
 
-## Operator cutover
+For standalone installations, verify the detached signature on `collector-checksums.txt` using independently trusted Rust release material. The manifest covers ten payloads. The standalone verifier takes the four raw producer binaries and two units alongside the manifest and signature. Use the selected architecture under `/usr/local/bin`; the standalone drive service points there. The packaged service changes that path to `/usr/bin`. The status unit is generated for the installed agent path in either case. Never transfer trust from a Go checksum or version line.
 
-1. Record current binary paths, hashes, owners, modes, config locations, units/drop-ins, runtime directory, linger, effective user/group, enabled/active states and timer schedule. Retain verified old assets and a private config backup. Capture current socket and MOTD reports. Stage new files outside live paths; verify `version` and `check` as the owner.
-2. Stop only the status service. Replace its binary atomically at the existing path, retain its unit and config, start if previously active. Query the socket as an authorized user, then compare both clients. Never run `uninstall` as an upgrade step: it removes configuration.
-3. For an enrolled collector pause its timer, let any active collection finish and preserve the last snapshot. Replace the binary and reviewed units, reload systemd and restore the prior timer state. Observe the next scheduled run or one approved manual invocation. Verify publication and unprivileged reads. Leave disabled or absent components disabled or absent.
-4. On failure stop the affected component, restore prior verified files and manager state, then repeat its checks. Keep the last complete genuine observation; never rewrite its timestamp. If rollback fails leave that component stopped, record the exact failing step and give the operator the retained paths. Repair a published defect with a new patch release.
+## Package ownership and state
+
+[Maintainer scripts](../../../packaging/deb/ownership.sh) fail closed on ambiguous effective units, links, override directories, pending manager reloads or a running service whose executable cannot be matched. The status unit must be the generated file with config and socket markers and packaged `ExecStart`. Drive units must be vendor files. [Pre-installation](../../../packaging/deb/preinst.sh) also refuses local shadows in `/usr/local/bin` or `/usr/local/sbin`, linked targets and existing unmanaged binaries on initial install.
+
+- **Upgrade or downgrade:** [reload systemd](../../../packaging/deb/postinst.sh) on a running system. Only a previously active packaged agent with a generated unit is restarted and checked for activity. Verify reader access after restart. An inactive agent stays inactive. No hook starts a probe or enables a timer.
+- **Package removal:** [stop and disable](../../../packaging/deb/prerm.sh) only the managed agent or selected timer and its service. Keep generated agent files, access group, memberships, linger, inventories and snapshot. Reload the manager after removal.
+- **Explicit retirement:** use agent `uninstall` while the command is still installed if its selected settings and generated files should be removed. Retire drive collection separately. Remove corresponding reader settings explicitly; a retained snapshot ages normally.
+
+## Changing installation method or publisher
+
+Record command resolution, package ownership, executable hashes and modes, effective units and overrides, active and enabled states separately, socket, owner, reader group, linger and timer schedule. Save settings, units, tmpfiles rule and verified rollback bytes privately. Stage and authenticate replacements off the live paths. Compare `motd-status-agent version` and `check` under the intended identity. The drive command has no version flag.
+
+1. Stop only the selected old owner. For the collector pause the timer and wait for any run to finish. Preserve the last genuine snapshot.
+2. For standalone-to-package migration, move verified unmanaged executables and conflicting units out of search paths and reload the manager before installation. For package-to-standalone, remove the package through its owner first. For a standalone upgrade replace the binary atomically at its established path and review unit changes.
+3. Restore the selected configuration and effective paths. Restore enablement and activity independently. Do not reenroll an existing agent with defaults or run `uninstall` during a switch. Check reader access and compare terminal and JSON reports. For drives observe the next scheduled or an authorized manual run.
+4. On failure restore the prior authenticated version or exact saved files and manager state. Recheck that component before proceeding. If recovery fails, keep it stopped and record the failed operation and retained paths privately. Never refresh a snapshot by changing its timestamp.
+
+[Producer V03-V04 and V12-V14](VERIFICATION.md) cover these transitions. The [acceptance record](../../../docs/READINESS.md) distinguishes package observations from hardware and host-specific evidence.

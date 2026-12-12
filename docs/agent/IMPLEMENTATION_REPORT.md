@@ -1,4 +1,6 @@
-# Rust MOTD Agent 1.0 candidate
+# Historical Rust MOTD Agent 1.0 candidate
+
+This is the pre-consolidation record. Its release status and open checks refer to that revision. See [combined acceptance and publication](../READINESS.md) for the subsequent decision and releases.
 
 Implementation `97a02a5982b57aa2160956e3a28c91d9630a1bc7`. Release blocked. Source of truth: [published v0.4.1](../../specs/agent/linux-parity/BASELINE.md). Observations below are from actual commands, isolated filesystems and real MOTD clients. No host services, disks, accounts or group settings were changed.
 

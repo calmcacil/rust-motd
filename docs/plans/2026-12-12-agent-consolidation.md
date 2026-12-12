@@ -1,5 +1,7 @@
 # Rust MOTD Agent Consolidation Implementation Plan
 
+**Historical plan, completed.** The [stable specification](../../specs/CONSOLIDATION.md) and [release evidence](../READINESS.md) supersede the rollout steps and approval holds below.
+
 **Goal:** Build and release the login CLI, status agent and drive collector from `calmcacil/rust-motd`, with independent installation from one signed APT repository.
 
 **Architecture:** One Cargo workspace, one release version, three executable packages and a private library for shared v1 wire types. The CLI reads a socket and a snapshot. The agent runs as the workload owner; only the separate, opt-in drive collector needs device access.
