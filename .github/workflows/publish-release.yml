@@ -183,6 +183,21 @@ jobs:
           python3 -B release/stage.py signed
           python3 -B release/publish.py upload
 
+  apt:
+    needs: [resolve, upload]
+    if: >-
+      !cancelled() && needs.upload.result == 'success' && vars.APT_MODE == 'refresh' &&
+      github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main'
+    # The pinned actionlint only recognizes ./ for same-commit workflow calls.
+    uses: ./.github/workflows/apt-pages.yml # zizmor: ignore[self-repository]
+    with:
+      published_tag: ${{ needs.resolve.outputs.tag }}
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+
   confirm:
     name: Verify already published release
     needs: resolve

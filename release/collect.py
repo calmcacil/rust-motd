@@ -1,6 +1,5 @@
 """Collect only signed release packages. Prior Pages content is inventory evidence only."""
 
-import json
 import os
 from pathlib import Path
 import re
@@ -9,26 +8,23 @@ import tempfile
 
 from assets import (ARCHIVES, COLLECTORS, PUBLIC, TARGETS, digest, inventory, manifests, packages as package_names,
                     package, require, verify_manifest)
-from github import REPO, WEB, api, guard, output, pages, public_download, stable, summary
+from github import REPO, WEB, api, guard, pages, public_download, stable, summary
 
 SITE = "https://calmcacil.github.io/rust-motd"
 
 
-def trigger():
-    event = os.environ["GITHUB_EVENT_NAME"]
-    if event in ("workflow_dispatch", "schedule"):
+def trigger(tag):
+    run = api(f"actions/runs/{os.environ['GITHUB_RUN_ID']}")
+    require(run["head_branch"] == "main" and run["head_repository"]["full_name"] == REPO and
+            run["event"] == os.environ["GITHUB_EVENT_NAME"], "unexpected APT run")
+    if run["path"] == ".github/workflows/apt-pages.yml":
+        require(not tag and run["event"] in ("workflow_dispatch", "schedule"), "unexpected APT trigger")
         return
-    require(event == "workflow_run", "unsupported trigger")
-    source = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["workflow_run"]
-    run = api(f"actions/runs/{source['id']}")
-    require(run["workflow_id"] == api("actions/workflows/publish-release.yml")["id"] and
-            run["path"] == ".github/workflows/publish-release.yml" and run["event"] == "workflow_dispatch"
-            and run["head_branch"] == "main" and run["head_repository"]["full_name"] == REPO and
-            run["conclusion"] == "success", "unexpected publication source")
+    require(tag and run["path"] == ".github/workflows/publish-release.yml" and
+            run["event"] == "workflow_dispatch", "unexpected publication source")
     jobs = pages(f"actions/runs/{run['id']}/jobs", "jobs")
-    if not any(j["name"] == "Upload" and j["conclusion"] == "success" for j in jobs):
-        summary("No new publication; skipping APT refresh.")
-        raise SystemExit(0)
+    require(any(j["name"] == "Upload" and j["conclusion"] == "success" for j in jobs),
+            "missing successful release upload")
 
 
 def retained(directory, packages):
@@ -55,9 +51,10 @@ def retained(directory, packages):
             require(name in packages and packages[name] == fields["SHA256"], f"lost or changed: {name!r}")
 
 
-def collect():
+def collect(published_tag):
     releases = stable()
     require(releases and api("releases/latest")["tag_name"] in releases, "no public stable releases")
+    require(not published_tag or published_tag in releases, f"missing public release: {published_tag}")
     dest = Path("packages")
     dest.mkdir()
     packages = {}
@@ -90,6 +87,6 @@ def collect():
 if __name__ == "__main__":
     guard()
     require(os.environ["APT_MODE"] == "refresh", "APT refresh disabled")
-    trigger()
-    collect()
-    output(ready="yes")
+    tag = os.environ.get("PUBLISHED_TAG")
+    trigger(tag)
+    collect(tag)

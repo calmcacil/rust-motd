@@ -1,11 +1,11 @@
 name: Publish APT Repository
 on:
   workflow_dispatch:
-  # collect.py checks the publishing run and downloads only signed public assets.
-  workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [Publish Release]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      published_tag:
+        type: string
+        required: true
   schedule:
     - cron: '23 4 * * 1'
 permissions: {}
@@ -16,13 +16,9 @@ jobs:
   collect:
     if: >-
       github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' &&
-      vars.APT_MODE == 'refresh' && (github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' &&
-      github.event.workflow_run.head_repository.full_name == github.repository))
+      vars.APT_MODE == 'refresh'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    outputs:
-      ready: ${{ steps.collect.outputs.ready }}
     permissions:
       contents: read
       actions: read
@@ -30,14 +26,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: collect
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISHED_TAG: ${{ inputs.published_tag }}
           APT_MODE: ${{ vars.APT_MODE }}
           APT_SIGNING_FINGERPRINT: ${{ vars.APT_SIGNING_FINGERPRINT }}
         run: python3 -B release/collect.py
-      - if: steps.collect.outputs.ready == 'yes'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ github.run_id }}
           path: packages/
@@ -45,7 +40,7 @@ jobs:
           if-no-files-found: error
   index:
     needs: collect
-    if: github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main' && needs.collect.outputs.ready == 'yes'
+    if: github.repository == 'calmcacil/rust-motd' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: apt-sign
