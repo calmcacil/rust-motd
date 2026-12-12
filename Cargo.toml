@@ -10,7 +10,7 @@ publish = false
 [workspace.dependencies]
 motd-protocol = { path = "protocol" }
 anyhow = "1"
-nix = { version = "0.31", features = ["fs", "user", "signal", "process"] }
+nix = { version = "0.32", features = ["fs", "user", "signal", "process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
