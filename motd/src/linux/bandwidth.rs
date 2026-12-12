@@ -1,7 +1,7 @@
 use super::helpers::{self, Helper};
 use crate::domain::{Bandwidth, TrafficHistory};
 use crate::io::debug;
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use std::fs;
 
 pub fn default_interface() -> Option<String> {
@@ -56,7 +56,7 @@ fn monthly_usage(data: TrafficHistory, preferred: &str, fallback: bool) -> Optio
         .find(|i| i.id.as_deref() == Some(preferred))
         .or_else(|| data.interfaces.first().filter(|_| fallback))?;
     let months = &interface.traffic.month;
-    let today = Zoned::now().date();
+    let today = ZonedDateTime::now().date();
     let month = months
         .iter()
         .find(|m| m.date.year == today.year() && m.date.month == today.month() as u8)
