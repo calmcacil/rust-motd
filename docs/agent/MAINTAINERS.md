@@ -1,6 +1,6 @@
 # Rust MOTD Agent releases
 
-Only CI is active. [Rollout](../../specs/agent/linux-parity/ROLLOUT.md) controls release approvals. Keep signing secrets out of this checkout. The [Go v0.4.1 baseline](../../specs/agent/linux-parity/BASELINE.md) defines behavior, not publisher trust. Use the [unified release runbook](../RELEASE.md) and [workspace inventory](../../specs/CONSOLIDATION.md).
+CI and release preparation are active. [Rollout](../../specs/agent/linux-parity/ROLLOUT.md) controls publication. Keep signing secrets out of this checkout. The [Go v0.4.1 baseline](../../specs/agent/linux-parity/BASELINE.md) defines behavior, not publisher trust. Use the [unified release runbook](../RELEASE.md) and [workspace inventory](../../specs/CONSOLIDATION.md).
 
 ## Build evidence
 

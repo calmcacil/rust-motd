@@ -1,6 +1,6 @@
 # GitHub Actions and Linux release rollout
 
-**CI only.** Keep each later workflow outside `.github/workflows/` until its phase is authorized. Record the workflow inventory and repository-level Actions switch separately. Never enable the switch as a side effect of a push.
+**Release preparation.** Keep publication disabled and APT outside `.github/workflows/` until separately authorized. Record the workflow inventory and repository-level Actions switch separately. Never enable the switch as a side effect of a push.
 
 The starting points are the pinned [Go workflows](https://github.com/thewildhive/go-motd/tree/a3f6e1b4f65f5879f1c575ee731880e0f828d6e5/.github/workflows), [asset builders](https://github.com/thewildhive/go-motd/tree/a3f6e1b4f65f5879f1c575ee731880e0f828d6e5/.github/scripts) and [APT maintenance guide](https://github.com/thewildhive/go-motd/blob/a3f6e1b4f65f5879f1c575ee731880e0f828d6e5/docs/APT-REPOSITORY.md#L1-L61). Retain their CI, release PR, signing, recoverable upload and APT refresh capabilities. Change the publisher, toolchain, trust roots, platform matrix and release ordering: prepare a complete draft before making it visible to updaters.
 

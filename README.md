@@ -66,4 +66,4 @@ See [workspace and release decisions](specs/CONSOLIDATION.md), [producer behavio
 - [Verification matrix](specs/linux-parity/VERIFICATION.md) - real-command evidence required for parity on both architectures.
 - [GitHub Actions rollout](specs/linux-parity/ROLLOUT.md) - staged CI activation, signed releases, APT publishing and recovery.
 
-[CI](.github/workflows/ci.yml) builds native amd64 and arm64 packages. CI artifacts use a rehearsal key until release signing is configured. Use the [release runbook](docs/RELEASE.md) for publication and APT setup.
+[CI](.github/workflows/ci.yml) builds native amd64 and arm64 packages. CI artifacts are unsigned. [Release Please](.github/workflows/release.yml) prepares release PRs. See the [release runbook](docs/RELEASE.md) for signing, publication and APT setup.
