@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           mapfile -t scripts < <(git ls-files '*.sh' 'tools/*' | while read -r file; do
-            if head -1 "$file" | grep -Eq '^#!.*(ba)?sh$'; then echo "$file"; fi
+            if head -1 "$file" | grep -Eq '^(#!.*|# shellcheck shell=)(ba)?sh$'; then echo "$file"; fi
           done)
           for file in "${scripts[@]}"; do bash -n "$file"; done
           mise exec shellcheck@0.11.0 -- shellcheck "${scripts[@]}"
