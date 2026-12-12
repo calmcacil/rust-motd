@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/calmcacil/rust-motd/compare/v1.0.0...v1.0.1) (2026-12-12)
+
+
+### Build
+
+* **deps:** update nix, jiff, sha2 and pinned GitHub Actions ([#14](https://github.com/calmcacil/rust-motd/issues/14)) ([e14db2b](https://github.com/calmcacil/rust-motd/commit/e14db2bdcd4df15371e93f18ac8fcad3544ed725))
+
 ## 1.0.0 (2026-12-12)
 
 
