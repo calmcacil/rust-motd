@@ -1,6 +1,6 @@
 # Install rust-motd on Linux
 
-Use the [APT repository](#apt-repository) on Debian and Ubuntu. [Release v1.0.0](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0) also includes standalone binaries and Debian packages with signed checksum manifests.
+Use the [APT repository](#apt-repository) on Debian and Ubuntu. [The latest stable release](https://github.com/calmcacil/rust-motd/releases/latest) also includes standalone binaries and Debian packages with signed checksum manifests.
 
 Use `amd64` for x86_64 or `arm64` for aarch64. Install the system CA bundle for HTTPS, including any local CA you rely on. Install time zone data if you need local calendar rules.
 
@@ -31,7 +31,7 @@ For manual staging, download `motd-linux-A`, `motd-V-linux-A.tar.gz`, `checksums
 
 ```bash
 set -euo pipefail
-V=1.0.0 A=amd64
+V=1.0.1 A=amd64
 raw=motd-linux-$A
 archive=motd-$V-linux-$A.tar.gz
 for manifest in checksums.txt archive-checksums.txt; do
@@ -85,9 +85,9 @@ Stop if the backup already existed or differs. For standalone, use `./install.sh
 
 Run package operations as root from a trusted directory. Inspect `dpkg-query -S /usr/bin/motd` and the file itself first. Stop on a diversion, unmanaged file, link or foreign owner. If `go-motd` is installed, record `dpkg-query -W go-motd` and secure a verified copy of that version, then explicitly `apt-get remove go-motd` without purging. The packages conflict.
 
-Run `./install-deb.sh 1.0.0` with the desired unprefixed version. It verifies the archive manifest, package, architecture and installed version. It installs `/usr/bin/motd` and only copyright and `config.json.sample` under `/usr/share/doc/rust-motd/`. It adds no APT source. Package builds use APT or the verified helper for upgrades and refuse `self-update`, including `--force`.
+Run `./install-deb.sh 1.0.1` with the desired unprefixed version. It verifies the archive manifest, package, architecture and installed version. It installs `/usr/bin/motd` and only copyright and `config.json.sample` under `/usr/share/doc/rust-motd/`. It adds no APT source. Package builds use APT or the verified helper for upgrades and refuse `self-update`, including `--force`.
 
-`/usr/local/bin/motd` can still win on PATH. With the verified backup above, `./install-deb.sh 1.0.0 --migrate` also saves a unique `motd.pre-deb.*` and atomically replaces that local executable with a link to `/usr/bin/motd` after installation. Record the exact backup name. A correct link needs no change. If migration fails, check both paths before retrying; the package may already be installed.
+`/usr/local/bin/motd` can still win on PATH. With the verified backup above, `./install-deb.sh 1.0.1 --migrate` also saves a unique `motd.pre-deb.*` and atomically replaces that local executable with a link to `/usr/bin/motd` after installation. Record the exact backup name. A correct link needs no change. If migration fails, check both paths before retrying; the package may already be installed.
 
 ## APT repository
 
@@ -109,7 +109,7 @@ apt-cache policy rust-motd rust-motd-agent rust-motd-drive-health
 
 Confirm the authenticated origin and candidate, then `apt-get --no-remove install rust-motd`. APT leaves any standalone CLI in place. The CLI only suggests the optional producers. Neither `install.sh` nor `install-deb.sh` installs them.
 
-If a locally built candidate already has the published version, a normal install can leave the local binary in place. Save the local package for rollback. Once `apt-cache policy` shows the authenticated repository for that exact version, explicitly reinstall each selected package, for example `apt-get --no-remove --reinstall install rust-motd=1.0.0-1`. Compare the installed executable with the one extracted from the verified release package.
+If a locally built candidate already has the published version, a normal install can leave the local binary in place. Save the local package for rollback. Once `apt-cache policy` shows the authenticated repository for that exact version, explicitly reinstall each selected package, for example `apt-get --no-remove --reinstall install rust-motd=1.0.1-1`. Compare the installed executable with the one extracted from the verified release package.
 
 Reinstalling an active packaged agent can restart it. Systemd can report `active` before the socket accepts connections. Check the socket as a reader before proceeding to another component. If the first connection fails, retry once after one second and inspect the journal if it still fails.
 

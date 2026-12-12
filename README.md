@@ -2,7 +2,7 @@
 
 `rust-motd` is a native Linux login report for amd64 and arm64. It uses the `motd` command, JSON settings and report format of `go-motd`. The Rust package, signing keys and release channel are independent.
 
-Install from the [signed APT repository](docs/INSTALL.md#apt-repository) on Debian and Ubuntu, or [verify and install](docs/INSTALL.md#verify-a-release) the [v1.0.0 downloads](https://github.com/calmcacil/rust-motd/releases/tag/v1.0.0).
+Install from the [signed APT repository](docs/INSTALL.md#apt-repository) on Debian and Ubuntu, or [verify and install](docs/INSTALL.md#verify-a-release) the [latest stable downloads](https://github.com/calmcacil/rust-motd/releases/latest).
 
 ## Components
 
@@ -56,14 +56,14 @@ mise run build-linux-amd64
 
 All three commands are in `target/<triple>/release/` (`bin/` for development). Run `mise run format-check`, `mise run lint`, `mise run audit` and `mise run workflow-lint` separately. See [installation and rollback](docs/INSTALL.md) and [release rehearsal](docs/RELEASE.md) before switching installations.
 
-## 1.0 specification
+## Stable Linux 1.0.x specification
 
-See [workspace and release decisions](specs/CONSOLIDATION.md), [producer behavior](specs/agent/linux-parity/PRODUCT.md) and [combined readiness](docs/READINESS.md).
+Start with the [core specification](specs/CONSOLIDATION.md) for component boundaries, compatibility and ownership.
 
-- [Product contract](specs/linux-parity/PRODUCT.md) - CLI, configuration, terminal and JSON behavior, integrations, installation and rollback.
-- [Compatibility baseline](specs/linux-parity/BASELINE.md) - pinned Go sources, observed behavior and conflict decisions.
-- [Technical plan](specs/linux-parity/TECH.md) - Rust architecture, protocols, build targets and parallel work assignments.
-- [Verification matrix](specs/linux-parity/VERIFICATION.md) - real-command evidence required for parity on both architectures.
-- [GitHub Actions rollout](specs/linux-parity/ROLLOUT.md) - staged CI activation, signed releases, APT publishing and recovery.
+- [CLI behavior](specs/linux-parity/PRODUCT.md) and [implementation](specs/linux-parity/TECH.md): commands, settings, report formats, data sources and updates.
+- [Producer behavior](specs/agent/linux-parity/PRODUCT.md) and [implementation](specs/agent/linux-parity/TECH.md): workload socket, monthly traffic and drive snapshots.
+- [Producer lifecycle](specs/agent/linux-parity/ROLLOUT.md): installation, activation, migration and recovery.
+- [Delivery](specs/linux-parity/ROLLOUT.md): protected merges, release decisions, signed assets and APT refresh.
+- [Acceptance and release evidence](docs/READINESS.md): observed results and the original verification scope.
 
 [CI](.github/workflows/ci.yml) builds native amd64 and arm64 packages. CI artifacts are unsigned. [Release Please](.github/workflows/release.yml) prepares release PRs. See the [release runbook](docs/RELEASE.md) for signing, publication and APT setup.
