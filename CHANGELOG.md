@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2](https://github.com/calmcacil/rust-motd/compare/v1.0.1...v1.0.2) (2026-12-21)
+
+
+### Build
+
+* **deps:** bump actions/cache ([#23](https://github.com/calmcacil/rust-motd/issues/23)) ([62b636a](https://github.com/calmcacil/rust-motd/commit/62b636a1a2ddbba5c1e891b3dcd25cae0420c26d))
+* **deps:** bump jiff ([#24](https://github.com/calmcacil/rust-motd/issues/24)) ([6ca4f0a](https://github.com/calmcacil/rust-motd/commit/6ca4f0a674d361a6915e5dc9d8a6207143913d45))
+
 ## [1.0.1](https://github.com/calmcacil/rust-motd/compare/v1.0.0...v1.0.1) (2026-12-12)
 
 
